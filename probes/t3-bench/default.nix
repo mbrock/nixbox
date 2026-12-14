@@ -180,11 +180,13 @@ in
     ];
     doCheck = true;
     checkPhase = ''
+      set -o pipefail
       mkdir src-run qbc-run
       cp ${workload} src-run/workload.js
       cp ${workloadQbc} qbc-run/workload.qbc
       ./t3-bench-cli src-run 2 | tee source.txt
-      cmake -DBENCH_BYTECODE=1 . >/dev/null && ninja t3-bench-cli >/dev/null
+      cmake -DBENCH_BYTECODE=1 . >/dev/null
+      ninja t3-bench-cli >/dev/null
       ./t3-bench-cli qbc-run 2 | tee bytecode.txt
     '';
     installPhase = "mkdir $out; cp source.txt bytecode.txt $out/";

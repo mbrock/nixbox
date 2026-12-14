@@ -20,8 +20,7 @@ for v in "${variants[@]}"; do
   out=build-output/t3-bench/$v
   mkdir -p "$out"
   rm -f "$out"/report.txt "$out"/samples.csv
-  nix build --accept-flake-config --impure -o "$out/result" --expr \
-    "(import ./probes/t3-bench { xbox = (builtins.getFlake \"git+file://$root\").lib.x86_64-linux; }).$v"
+  nix build --accept-flake-config -o "$out/result" ".#t3-bench-$v"
   nix run --accept-flake-config .#deploy -- "$out/result" --screenshot "$out/deploy.png" --crash-dumps
 
   name=$(portal "$UWP_DEVICE_URL/api/app/packagemanager/packages" | python3 -c '

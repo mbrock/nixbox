@@ -18,14 +18,12 @@ workload's expected values.
 
 ## Build and run
 
-`default.nix` takes `{ xbox, hermes ? <probes/hermes/hermes.nix> }` and returns these packages,
-plus `linux-check`, `workload`, `workloadQbc`, `workloadHbc` and `qjsCompile`. Without a flake
-attribute:
+Use `t3-bench-<attribute>` for any row above. For example:
 
 ```sh
-nix build --impure --expr '(import ./probes/t3-bench {
-  xbox = (builtins.getFlake "git+file://'$PWD'").lib.x86_64-linux; }).hermes-bytecode'
-nix run .#deploy -- result --screenshot build-output/t3-hermes-bytecode.png --crash-dumps
+nix build .#t3-bench-hermes-bytecode
+nix run .#deploy-t3-bench-hermes-bytecode -- --screenshot build-output/t3-hermes-bytecode.png --crash-dumps
+nix run .#xbox-lease -- release
 ```
 
 Each package writes `report.txt` and `samples.csv` (every timed call: `run,phase,index,ms`) to
@@ -41,7 +39,7 @@ export UWP_DEVICE_URL=https://xbox.whale-justice.ts.net
 nix run .#xbox-lease -- run --ttl 2400 -- probes/t3-bench/run-xbox.sh
 ```
 
-`linux-check` runs the same runner and QuickJS configuration natively on Linux, on the source
+`nix build .#checks.x86_64-linux.t3-bench-linux` runs the same QuickJS configuration on Linux, on the source
 and on the bytecode, and fails the build on any wrong checksum.
 
 ## What a run measures

@@ -152,6 +152,7 @@ to add ports.
 | `nix build .#nxt-chat` | Graphical GPT-6 Luna chat app; runtime credential required |
 | `nix build .#react-native` | [Signal](docs/apps.md#react-native), a TypeScript starter with QuickJS and Direct3D 12 |
 | `nix build .#t3code` | [T3 Code](apps/t3code/README.md) React Native client for a T3 server on your computer |
+| `nix build .#t3-bench-quickjs` | [T3 Code benchmarks](probes/t3-bench/README.md) for QuickJS, Hermes and JavaScriptCore |
 | `nix build .#libssh2-xbox` | Static SSH/SFTP library with UWP libcrypto and zlib |
 | `nix build .#ssh-probe` | [Pinned-host-key SSH/SFTP diagnostic](probes/ssh/README.md); runtime test key required |
 | `nix build .#ghostty-vt-xbox` | Zig-built static terminal engine with installed C ABI |

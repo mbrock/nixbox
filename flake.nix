@@ -93,7 +93,11 @@
           react-native-kitchen-sink = xboxLib.mkReactNativeApp { };
           react-native = import ./templates/react-native/app.nix xboxLib;
           t3code = import ./apps/t3code/app.nix xboxLib;
-          t3-bench-workload = import ./probes/t3-bench/workload pkgs;
+          t3Bench = import ./probes/t3-bench { xbox = xboxLib; inherit hermes; };
+          t3-bench-workload = t3Bench.workload;
+          t3Packages = lib.mapAttrs' (name: package: lib.nameValuePair "t3-bench-${name}" package) {
+            inherit (t3Bench) quickjs quickjs-bytecode hermes hermes-bytecode jsc jsc-nojit;
+          };
           d3d12caps = import ./probes/d3d12-caps/probe.nix xboxLib;
           swapchain = import ./probes/swapchain/probe.nix xboxLib;
           nxt-network = import ./probes/nxt-network/probe.nix {
@@ -144,6 +148,7 @@
         {
           packages =
             (if hasWine then toolchain.packages else removeAttrs toolchain.packages wineTools)
+            // t3Packages
             // withWine {
               inherit hello sbcl-runtime sbcl-probe;
               hello-vcxproj = toolchain.hello;
@@ -223,6 +228,7 @@
             deploy-jsc-probe = app.mkDeploy jsc-probe;
             deploy-jsc-probe-nojit = app.mkDeploy jsc-probe-nojit;
           }
+          // lib.mapAttrs' (name: package: lib.nameValuePair "deploy-${name}" (app.mkDeploy package)) t3Packages
           // withWine {
             deploy-hello = app.mkDeploy hello;
             deploy-sbcl-probe = app.mkDeploy sbcl-probe;
@@ -264,6 +270,7 @@
           // withWine {
             inherit hello sbcl-runtime sbcl-probe;
             hello-vcxproj = toolchain.hello;
+            t3-bench-linux = t3Bench.linux-check;
             ghostty-vt-native = pkgs.callPackage ./nix/check-ghostty-vt.nix {
               ghostty-vt = pkgs.callPackage ./nix/ghostty-vt.nix { };
               inherit llvmPackages;

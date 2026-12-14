@@ -11,6 +11,10 @@ nix build .#t3code
 UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy-t3code
 ```
 
+The session persists across app launches. **Redeploying uninstalls the old
+package**, which clears its saved session and screen margins. Pair again
+after deploying an update.
+
 ## Pair with your computer
 
 Use a T3 server reachable from the console. Prefer HTTPS with a trusted
