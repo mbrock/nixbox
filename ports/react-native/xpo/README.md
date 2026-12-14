@@ -66,3 +66,50 @@ ending in `COMPLETE: 19 checks, 0 failed`. Three checks guard the audio
 startup: a tone requested before the output opens settles at once,
 `audioStart` returns within 50 ms, and frames keep drawing while it opens. A second launch must report
 `Launch 2 (previous runs stored 1)`, which shows the data persisted.
+
+## Xbox results (2026-12-14 UTC)
+
+The test package from `12b3ed8` (sha256 `89880109…273b63`) ran twice on a real
+Xbox Series X under the console lease: deployed, then stopped and started
+through Device Portal without uninstalling. No crash dumps. Launch 2's report:
+
+```text
+PASS A tone before audio is ready settles at once: 0 ms
+Launch 2 (previous runs stored 1)
+PASS AsyncStorage round-trip
+PASS AsyncStorage removeItem
+PASS Storage file holds the entries
+PASS getInfoAsync reports the plaintext size: size 117
+PASS File on disk is encrypted (DPAPI)
+PASS Display margins persist (xpo-display's file)
+PASS Missing file reports exists=false
+PASS Reading a missing file rejects
+PASS Paths outside storage are refused
+PASS deleteAsync removes the file
+Device: OS 10.0.26100.9662, Windows.Xbox, 8 cores, 5120 MB, en-US, 1920x1080 0 Hz
+PASS Device constants
+User 0: signedInToLive, gamertag (none)
+PASS getUserAsync answers
+App memory headroom 5090 MB; ethernet 100 Mb/s
+PASS Free memory
+PASS audioStart returns without waiting for the device: 0 ms
+PASS Frames keep drawing while audio starts: 3 frames in 112 ms
+PASS Audio device starts: 112 ms after asking
+PASS Tones play to the end: 167 ms, peak 0.150, 16800 frames
+PASS Gamepad rumble: applied
+COMPLETE: 19 checks, 0 failed
+```
+
+Launch 1 matched it except for the frame check, which then required 3 frames
+in whatever time audio took to open and saw 2 in 105 ms. That check now
+watches at least 250 ms and asks for a quarter of 60 fps; this revision has
+not been rerun on the console. The rumble was applied to a connected
+controller, but nobody felt or heard it: the checks show the calls succeed
+and samples are mixed, not what reaches the controller or the TV. SDL reports
+no refresh rate on UWP, hence 0 Hz.
+
+Earlier runs found the two audio problems fixed above: opening SDL's audio on
+the main thread hung the app before its first frame, and on a worker thread
+SDL never opened a device.
+
+![The Xpo checks passing on the Xbox](../../../docs/assets/xpo-test.png)

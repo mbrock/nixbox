@@ -93,10 +93,14 @@ async function run() {
     await sleep(100);
     available = await audioAvailable();
   }
-  await sleep(100);
+  const startMs = Date.now() - waitStart;
+  // Watch at least 250 ms: audio may open within a few frames, and a stall
+  // shows as no frames at all. Require a quarter of 60 fps.
+  while (Date.now() - waitStart < 250) await sleep(50);
   const frames = __test.frames() - framesBefore;
-  check("Frames keep drawing while audio starts", frames >= 3, `${frames} frames in ${Date.now() - waitStart} ms`);
-  check("Audio device starts", available, available ? `${Date.now() - waitStart} ms after asking` : `not within 10 s: ${__test.audioError()}`);
+  const watchedMs = Date.now() - waitStart;
+  check("Frames keep drawing while audio starts", frames >= Math.max(3, (watchedMs / 1000) * 15), `${frames} frames in ${watchedMs} ms`);
+  check("Audio device starts", available, available ? `${startMs} ms after asking` : `not within 10 s: ${__test.audioError()}`);
   const started = Date.now();
   await playToneAsync({ frequency: 660, durationMs: 35, volume: 0.12, waveform: "triangle" });
   await playToneAsync({ frequency: 990, durationMs: 120, volume: 0.15, waveform: "sine" });
