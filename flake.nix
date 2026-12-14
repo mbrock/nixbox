@@ -116,6 +116,11 @@
             xbox = xboxLib;
             inherit hermes;
           };
+          jsc-probe = import ./probes/jsc/probe.nix { xbox = xboxLib; };
+          jsc-probe-nojit = import ./probes/jsc/probe.nix {
+            xbox = xboxLib;
+            jit = false;
+          };
           sbcl-runtime = import ./nix/experiments/sbcl-cross.nix { inherit pkgs pkgsXbox; };
           sbcl-probe = import ./probes/sbcl/probe.nix {
             xbox = xboxLib;
@@ -156,6 +161,8 @@
                 sbcl-platform-probe
                 sbcl-platform-control
                 hermes-probe
+                jsc-probe
+                jsc-probe-nojit
                 ;
               hermes-compilers = hermes.host;
               hermes-xbox = hermes.vm;
@@ -201,6 +208,8 @@
             deploy-sbcl-platform-probe = app.mkDeploy sbcl-platform-probe;
             deploy-sbcl-platform-control = app.mkDeploy sbcl-platform-control;
             deploy-hermes-probe = app.mkDeploy hermes-probe;
+            deploy-jsc-probe = app.mkDeploy jsc-probe;
+            deploy-jsc-probe-nojit = app.mkDeploy jsc-probe-nojit;
           }
           // withWine {
             deploy-hello = app.mkDeploy hello;

@@ -158,6 +158,8 @@ to add ports.
 | `nix build .#sbcl-platform-control` | Same diagnostic without `codeGeneration`, under a separate package identity |
 | `nix build .#sbcl-runtime` | Cross-built SBCL 2.6.8 runtime/core with Wine Lisp checks; Linux host required |
 | `nix build .#sbcl-probe` | [Embedded Common Lisp diagnostic](probes/sbcl/README.md): compiler, GC, threads and file I/O |
+| `nix build .#jsc-probe` | [Embedded JavaScriptCore diagnostic](probes/jsc/README.md) from Bun's prebuilt archive: evaluation, Intl, native callbacks, GC and JIT tiers |
+| `nix build .#jsc-probe-nojit` | Same diagnostic with `JSC_useJIT=false`, under a separate package identity |
 | `nix run .#deploy-sbcl-probe` | Deploy the Lisp diagnostic to the console |
 | `probes/bun/build-bun.sh` | [Bun on Xbox](probes/bun/README.md): cross-builds Bun 1.4.4 from source; its probe runs `bun -e` on the console |
 | `nix build .#hello` | The XAML sample's package |

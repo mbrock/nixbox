@@ -1,0 +1,8 @@
+; JSC registers unwind data for JIT code with RtlAddGrowableFunctionTable.
+; WindowsApp.lib does not list it; ntdll.dll exports it and is loaded in
+; every process, so the import resolves without an extra apiset.
+LIBRARY ntdll.dll
+EXPORTS
+  RtlAddGrowableFunctionTable
+  RtlDeleteGrowableFunctionTable
+  RtlGrowFunctionTable

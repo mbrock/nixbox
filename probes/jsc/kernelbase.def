@@ -1,0 +1,19 @@
+; JSC imports these through apisets that no console-validated nixbox app has
+; loaded yet (datetime-l1-1-1, errorhandling-l1-1-1, localization-l1-2-2,
+; localization-l2-1-0, localization-obsolete-l1-2-0 and memory-l1-1-2).
+; The registry calls are stubbed in shims.cpp instead. An absent apiset fails activation without naming it, so
+; resolve them from KERNELBASE.dll. The SBCL platform probe already loaded
+; VirtualAlloc, VirtualProtect and AddVectoredExceptionHandler from there on
+; the console, including RWX allocation without the codeGeneration capability.
+LIBRARY KERNELBASE.dll
+EXPORTS
+  AddVectoredExceptionHandler
+  DiscardVirtualMemory
+  GetCurrencyFormatEx
+  GetDateFormatEx
+  GetNumberFormatEx
+  GetTimeFormatEx
+  GetUserDefaultUILanguage
+  LCIDToLocaleName
+  VirtualAlloc
+  VirtualProtect

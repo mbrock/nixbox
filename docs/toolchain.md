@@ -96,6 +96,12 @@ relaxed. The control package distinguishes FromApp capability enforcement from
 the observed desktop-export behavior. SBCL itself still needs a runtime/core
 build and UWP adaptation.
 
+The [JavaScriptCore probe](../probes/jsc/README.md) links Bun's pinned prebuilt
+Windows x64 WebKit archive into a UWP app without rebuilding WebKit. Small
+probe-local shims replace Bun's allocator interface, hooks, ahead-of-time
+tables and ICU decompression, and reroute or stub a few imports. Shared
+toolchain settings are unchanged.
+
 ## NXT runtime, networking and graphical UI
 
 `pkgsXbox.nxtrt-iocp` builds the pinned [NXT](https://github.com/mbrock/nxtui)
