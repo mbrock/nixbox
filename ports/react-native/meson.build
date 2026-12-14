@@ -67,7 +67,9 @@ executable(meson.project_name(), sources,
   c_args: c_args,
   include_directories: includes,
   link_with: gpu,
-  link_args: link_args,
+  # A PDB (app.nix builds with -Ddebug=true) turns off identical code
+  # folding unless asked for, which would move code relative to plain builds.
+  link_args: link_args + ['-Wl,/OPT:ICF'],
   dependencies: dependency('sdl3'),
   win_subsystem: 'windows',
   install: true)

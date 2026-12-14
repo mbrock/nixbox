@@ -27,6 +27,9 @@ is skipped because that lockfile lacks the `xpo-display` workspace package.
   checkout: the same sources as upstream's `tests/host/build-app-host.sh`,
   plus this port's [host](host/host.c), which replaces the Xbox 360
   `runtime/app.c`. Its few source changes are in `postPatch`:
+  - QuickJS's 3-bit `closure_type` bitfield becomes `uint8_t`: the MSVC ABI
+    makes enum bitfields signed, so values 4 to 7 read back negative and the
+    first global eval (the JS prelude) hit `abort()`;
   - QuickJS uses 32-bit BigInt limbs, since 64-bit limbs need compiler-rt's
     `__udivti3`, which the MSVC target does not link;
   - the JS prelude is embedded with C23 `#embed` instead of `.incbin`;
@@ -40,8 +43,9 @@ is skipped because that lockfile lacks the `xpo-display` workspace package.
   move focus, right stick scrolls), apply UI commands, run the UI frame,
   render if needed, dispatch events to JavaScript, tick its timers. The
   1280x720 frame is converted to RGBA8 and stretched to the screen.
-  QuickJS's stdout (uncaught exceptions, `console.log`) goes to `rnx.log` in
-  the app's LocalState.
+  QuickJS's stdout (uncaught exceptions, `console.log`) goes, unbuffered, to
+  `LocalState/nixbox/react-native/rnx.log`. Builds keep release code with a
+  PDB in `result/symbols/` for reading console crash dumps.
 
 ## Renderers
 

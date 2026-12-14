@@ -44,6 +44,11 @@ xbox.mkXboxApp {
     substituteInPlace native/vendor/quickjs/quickjs.h \
       --replace-fail '#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX)' \
         '#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX) && !defined(_WIN32)'
+    # The MSVC ABI makes an enum bitfield signed, so this 3-bit field read
+    # JS_CLOSURE_GLOBAL_DECL (4) and up back as negative values, and the
+    # first global eval hit closure_type's `default: abort();`.
+    substituteInPlace native/vendor/quickjs/quickjs.c \
+      --replace-fail 'JSClosureTypeEnum closure_type : 3;' 'uint8_t closure_type : 3; /* JSClosureTypeEnum */'
     # Show each finished frame instead of writing $RNX_HOST_FRAME (and so
     # without getenv, which the UWP CRT leaves out).
     substituteInPlace native/gpu/gpu-host.c \
@@ -59,7 +64,12 @@ xbox.mkXboxApp {
     xbox.pkgsXbox.SDL3
     d3d12.shaders
   ];
-  mesonFlags = [ "-Drenderer=${renderer}" ];
+  # Release code with a PDB in result/symbols/, to read console crash dumps.
+  mesonFlags = [
+    "-Drenderer=${renderer}"
+    "-Ddebug=true"
+  ];
+  dontStrip = true;
   postInstall = ''
     mkdir -p $out/share/$pname
     cp -r ${bundle}/. $out/share/$pname/

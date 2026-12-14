@@ -161,7 +161,9 @@ int rnx_main(void) {
   if (prefPath) {
     char logPath[1024];
     SDL_snprintf(logPath, sizeof(logPath), "%srnx.log", prefPath);
-    if (freopen(logPath, "w", stdout)) setvbuf(stdout, NULL, _IOLBF, 4096);
+    // Unbuffered: the UCRT takes _IOLBF as full buffering, which loses the
+    // log when the app dies.
+    if (freopen(logPath, "w", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
   }
 
 #ifdef RNX_D3D12
