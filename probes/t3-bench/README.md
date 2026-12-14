@@ -34,7 +34,8 @@ Each package writes `report.txt` and `samples.csv` (every timed call: `run,phase
 `COMPLETE`, fetches both files and a screenshot into `build-output/t3-bench/<attribute>/`,
 and stops each app and waits for it to exit before the next one starts. Stopping takes one
 CSRF token from the Device Portal's root, as openappx does. The first console run sent none,
-so its stops were refused, and each app kept drawing while the next engine ran:
+so its stops were refused. Only one benchmark process was left at the end, so the console
+seems to have closed each app when the next one launched:
 
 ```sh
 export UWP_DEVICE_URL=https://xbox.whale-justice.ts.net
