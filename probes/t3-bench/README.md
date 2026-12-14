@@ -32,9 +32,9 @@ Each package writes `report.txt` and `samples.csv` (every timed call: `run,phase
 
 [run-xbox.sh](run-xbox.sh) builds, deploys and runs all six under one lease. It waits for
 `COMPLETE`, fetches both files and a screenshot into `build-output/t3-bench/<attribute>/`,
-and stops each app before the next one starts. Stopping is a DELETE, which has to echo the
-Device Portal's CSRF token. The first console run didn't send it, so every stop got a 403.
-The fix has not run on the console yet:
+and stops each app and waits for it to exit before the next one starts. Stopping takes one
+CSRF token from the Device Portal's root, as openappx does. The first console run sent none,
+so its stops were refused, and each app kept drawing while the next engine ran:
 
 ```sh
 export UWP_DEVICE_URL=https://xbox.whale-justice.ts.net
