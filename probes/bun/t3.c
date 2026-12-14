@@ -1,6 +1,8 @@
-// The shared T3 Code workload in Bun on Xbox: three fresh bun.exe children
+// The shared T3 Code workload in Bun on Xbox: four fresh bun.exe children
 // each evaluate t3-workload.js and make the contract's calls in order,
-// benchInit, every benchSwitch, every benchUpdate, one per stdin line.
+// benchInit, every benchSwitch, every benchUpdate, one per stdin line. The
+// first three send each call as soon as the last result arrives; the fourth
+// sends each switch and update at the start of its own 60 Hz frame.
 // Each call is timed twice: inside Bun around the call alone, and by the host
 // from writing the command to reading the result, which adds the pipe.
 // Checksums are folded here and compared with benchInfo.expected.
@@ -12,7 +14,9 @@
 #include "probe.h"
 
 #define LOG(...) (fprintf(report, __VA_ARGS__), fputc('\n', report), fflush(report))
-#define RUNS 3
+#define RUNS 4 // three lockstep runs, then one paced at 60 Hz
+#define PACED_RUN 3
+#define FRAME_US 16666.7
 #define BUDGET_MS 16.67
 
 static uint32_t fold(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
@@ -44,6 +48,22 @@ static void stats(FILE *report, const char *name, double *ms, int n)
         ms[(n * 95) / 100 < n ? (n * 95) / 100 : n - 1], ms[n - 1], over);
 }
 
+// Paced runs issue each switch and update at the start of its own 60 Hz frame.
+static double next_frame;
+static int late;
+static void wait_for_frame(int paced)
+{
+    if (!paced) return;
+    while (now_us() < next_frame - 2000) Sleep(1);
+    while (now_us() < next_frame) {}
+}
+static void end_frame(int paced)
+{
+    if (!paced) return;
+    late += now_us() > next_frame + FRAME_US; // the result missed the next frame's start
+    next_frame += FRAME_US;
+}
+
 static DWORD WINAPI long_watchdog(void *process)
 {
     if (WaitForSingleObject(process, 900000) == WAIT_TIMEOUT) TerminateProcess(process, 97);
@@ -57,8 +77,9 @@ static int run(FILE *report, int r, const wchar_t *package_dir, const wchar_t *o
     Child c;
     wchar_t label[16];
     swprintf(label, 16, L"t3-%d", r);
-    char name[16];
-    sprintf(name, "run %d", r + 1);
+    const int paced = r == PACED_RUN;
+    char name[40];
+    sprintf(name, paced ? "run %d (paced at 60 Hz)" : "run %d", r + 1);
     if (!start_child(report, &c, package_dir, output_dir, label, L"t3-driver.js")) return 1;
     HANDLE guard;
     DuplicateHandle(GetCurrentProcess(), c.process, GetCurrentProcess(), &guard, 0, FALSE,
@@ -93,9 +114,13 @@ static int run(FILE *report, int r, const wchar_t *package_dir, const wchar_t *o
     sums[0] = value;
     if (ok) LOG("    init %.3f ms in Bun, %.3f ms with the pipe", bun_ms[0], host_ms[0]);
     sums[1] = sums[2] = 2166136261u;
+    late = 0;
+    next_frame = now_us() + FRAME_US;
     for (int i = 0; ok && i < switches; ++i) {
         sprintf(command, "s %d\n", i);
+        wait_for_frame(paced);
         ok = call(report, &c, command, &value, &bun_ms[i], &host_ms[i]);
+        end_frame(paced);
         sums[1] = fold(sums[1], value);
     }
     if (ok) {
@@ -104,13 +129,16 @@ static int run(FILE *report, int r, const wchar_t *package_dir, const wchar_t *o
     }
     for (int i = 0; ok && i < updates; ++i) {
         sprintf(command, "u %d\n", i);
+        wait_for_frame(paced);
         ok = call(report, &c, command, &value, &bun_ms[i], &host_ms[i]);
+        end_frame(paced);
         sums[2] = fold(sums[2], value);
     }
     if (ok) {
         stats(report, "update (Bun)", bun_ms, updates);
         stats(report, "update (+pipe)", host_ms, updates);
     }
+    if (ok && paced) LOG("    results arriving after the next frame had started: %d of %d", late, switches + updates);
     free(bun_ms);
     free(host_ms);
     failures += !ok;

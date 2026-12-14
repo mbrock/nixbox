@@ -211,6 +211,37 @@ includes the first JIT and file-cache warm-up after installation. Bun
 evaluates the bundle with indirect `eval` rather than as a top-level program,
 and its JIT is on.
 
+### Paced at 60 Hz (2026-12-14)
+
+The host now makes a fourth run in a fresh child after the three lockstep
+runs. It sends each switch and update at the start of its own 16.67 ms frame,
+like a game loop, and counts results that arrive after the next frame has
+started. One session of the package with SHA256
+`17204233a8477ddaa09e8ae4765018585a69b1ea8e64a55bcf7db03987fd2fb8` passed
+every checksum in all four runs: `COMPLETE: 0 failed checks`.
+
+| ms: median / p95 / max; over 16.67 ms | Paced run, in Bun | Paced run, with pipe | Lockstep runs 1–3 of the same session, with pipe |
+| --- | --- | --- | --- |
+| Switch | 0.466 / 0.815 / 2.72; 0 | 0.771 / 1.10 / 3.05; 0 | 0.41–0.49 / 1.0–1.8 / 3.0–5.0; 0 |
+| Update | 0.300 / 2.02 / 5.07; 0 | 0.517 / 2.28 / 5.34; 0 | 0.17–0.19 / 2.1–2.7 / 10.8–**70.2**; 0, 0, **3** |
+| Results after the next frame started | | 0 of 2064 | |
+| Init, in Bun / with pipe | 21.1 / 24.9 | | 13.8–24.3 / 14.2–25.2 |
+| Evaluation, in Bun / with pipe | 106 / 109 | | 63–122 / 65–130 |
+
+In the paced run no switch or update missed its frame, and the worst update
+took 5.3 ms with the pipe. Medians were about twice the lockstep ones, 0.30 ms
+against 0.12 ms in Bun. A likely cause is that caches and clocks cool down
+while the process waits between frames, but this run doesn't prove that.
+
+The stalls did recur, in lockstep run 3 of the same session. One update took
+28.2 ms inside Bun, and three updates missed the budget with the pipe, the
+worst at 70.2 ms. So the stalls happen inside Bun's call as well as in the
+pipe and scheduling, and one clean paced run doesn't rule them out under
+pacing.
+
+On screen, this longer report overlaps where it wraps into a second column.
+The LocalState `bun.txt` holds the complete text.
+
 ## Limits and next steps
 
 These results establish a short `bun -e` run and a 3600-frame stdin/stdout
