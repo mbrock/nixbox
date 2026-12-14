@@ -1,0 +1,8 @@
+LIBRARY KERNELBASE.dll
+EXPORTS
+  CreateFileW
+  CreateProcessW
+  GetExitCodeProcess
+  LoadLibraryExW
+  SetEnvironmentVariableW
+  TerminateProcess

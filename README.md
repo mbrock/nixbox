@@ -159,6 +159,7 @@ to add ports.
 | `nix build .#sbcl-runtime` | Cross-built SBCL 2.6.8 runtime/core with Wine Lisp checks; Linux host required |
 | `nix build .#sbcl-probe` | [Embedded Common Lisp diagnostic](probes/sbcl/README.md): compiler, GC, threads and file I/O |
 | `nix run .#deploy-sbcl-probe` | Deploy the Lisp diagnostic to the console |
+| `probes/bun/build-bun.sh` | [Bun on Xbox](probes/bun/README.md): cross-builds Bun 1.4.4 from source; its probe runs `bun -e` on the console |
 | `nix build .#hello` | The XAML sample's package |
 | `nix run .#deploy-hello` | Deploy it to the console |
 | `nix develop .#hello` | Its incremental build environment |
@@ -182,6 +183,12 @@ all 14 checks pass, including native compilation, full GC, Lisp threads,
 Unicode file I/O and compiling/loading a FASL. It embeds a cross-built SBCL
 runtime/core in an SDL UWP app; contrib/ASDF and an interactive REPL are not
 packaged yet.
+
+The [Bun probe](probes/bun/README.md) runs **Bun 1.4.4, cross-built from
+source on Linux**, as a child process of an SDL UWP app. On the console,
+`bun -e` computes `fib(27)` with JSC's JIT on and off, hashes with Bun's
+native crypto, and writes through `fs`. All 458 of Bun's imports resolve in
+the app container. Networking, workers and an in-process embedding are untested.
 
 This is an experimental **x64 UWP toolchain using the static Microsoft CRT**.
 New Nixpkgs packages may need portability fixes. A cross-built Windows executable
