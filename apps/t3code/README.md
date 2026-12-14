@@ -62,3 +62,30 @@ rendering, event dispatch, networking callbacks and JavaScript, p95 was
 in the native UI and rendering path. This excludes polling SDL and waiting
 for vblank. The [engine workload](../../probes/t3-bench/workload/README.md)
 tests a much larger inbox without rendering or network I/O.
+
+## Choosing a runtime
+
+QuickJS remains the app default. It runs the full UI and the native modules
+today. For a larger inbox, embedded JavaScriptCore with JIT is the strongest
+candidate to try next: it spent about a sixth as long on slow updates as
+QuickJS, without needing a child process. The host would need new bindings
+for UI, networking and Xpo before we could compare complete apps.
+
+These are milliseconds on Series X, pooling the [raw samples](../../probes/t3-bench/results)
+from three fresh engines per variant: 192 switches and 6,000 updates against
+1,200 synthetic threads. The 95th percentile uses the nearest rank. All
+variants matched the expected checksums.
+
+| Engine | Switch p95 | Update median | Update p95 | Worst update |
+| --- | ---: | ---: | ---: | ---: |
+| QuickJS | 1.55 | 0.58 | 11.26 | 12.70 |
+| QuickJS bytecode | 1.54 | 0.59 | 11.54 | 13.45 |
+| Hermes | 1.05 | 0.53 | 11.70 | 13.15 |
+| Hermes optimized bytecode | 0.91 | 0.39 | 10.39 | 12.13 |
+| JavaScriptCore JIT | 0.55 | 0.09 | 1.84 | 4.84 |
+| JavaScriptCore without JIT | 1.50 | 0.48 | 6.62 | 8.70 |
+
+[Bun](../../probes/bun/README.md#the-shared-t3-code-workload) ran separately.
+Both 60 Hz trials returned all 2,064 results before their next deadlines.
+One unpaced round trip took 70.2 ms, so a synchronous call to the Bun child
+on the UI thread could still stall several frames.
