@@ -126,7 +126,8 @@ source and the local patches available when redistributing GPL binaries.
 react-native-xbox-360's Kitchen Sink example: React 19 in QuickJS, Yoga
 layout, and focus navigation driven by the controller. It draws with the
 [Direct3D 12 backend](../ports/react-native/d3d12/README.md), and upstream's
-software rasterizer is a build option. Upstream is fetched at a pinned commit
+software rasterizer is a build option. Both run on Series X, with controller
+focus navigation, a modal, and a list. Upstream is fetched at a pinned commit
 and none of its code is committed.
 
 ```sh

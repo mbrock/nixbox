@@ -11,6 +11,12 @@ window; upstream's software rasterizer is the alternative renderer.
 nix run .#deploy-react-native-kitchen-sink
 ```
 
+Verified on Xbox Series X in Developer Mode, with both renderers and the
+autoplay script below. The bundle is evaluated in 24 ms with D3D12 (36 ms
+with the software renderer). On schedule, A presses count to 3, the modal
+opens with Close focused, closes, and focus moves into the list. The app is
+still running after 20 s. A controller in hand has not been tried yet.
+
 Upstream has no overall license, so this directory holds no upstream code or
 generated assets. [upstream.nix](upstream.nix) fetches the pinned commit
 (e8a81d1c) and the three npm packages its bundle imports (react,
