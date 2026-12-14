@@ -86,9 +86,9 @@ Under Wine 11.0 with a console host, every check passes in both variants,
 including clean teardown. Wine accepts memory protections the console may
 refuse, so it validates the link, the shims and the checks, not Xbox behavior.
 
-On the Xbox Series X in Developer Mode (2026-12-14, commit `0f0c357`, both
-packages deployed under one lease from swa), **both variants reported every
-check before teardown as passed**:
+On the Xbox Series X in Developer Mode (2026-12-14), the first run at commit
+`0f0c357`, with both packages deployed under one lease from swa, **passed every
+check before teardown in both variants**:
 
 | | JIT | `JSC_useJIT=false` |
 | --- | --- | --- |
@@ -100,10 +100,17 @@ check before teardown as passed**:
 So **all three JIT tiers run on the console**, through the desktop RWX
 `VirtualAlloc` path with the `codeGeneration` capability, and run this loop
 about three times as fast as the interpreter. That build then released its
-context without the lock and aborted, as it did under Wine. The process exited
-within seconds, so the deploy screenshots show Dev Home, and no crash dump was
-collected. The lock fix above, which also makes teardown a required check, has
-passed under Wine; its console rerun is pending.
+context without the lock and aborted, as it did under Wine, and the process
+exited within seconds.
+
+The rerun at commit `32aed71` (both packages under one lease) **passed
+everything, including teardown, with `COMPLETE: 0 failed checks` in both
+variants**. VM destruction finalized all 20,000 remaining objects and the
+formerly protected one. Both processes were still running 30 seconds after
+launch, with the report on screen. The JIT variant took 120.8 ms with 8
+Baseline, 9 DFG and 4 FTL compile reports; the no-JIT variant took 375.6 ms
+with none. The SDL debug font draws the "ā" in "Vācija" as a box; `jsc.txt`
+has the correct UTF-8.
 
 ## Limits
 

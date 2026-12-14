@@ -103,7 +103,7 @@ tables and ICU decompression, and reroute or stub a few imports. Shared
 toolchain settings are unchanged. On Xbox it passed evaluation, Intl, native
 callback and GC checks, and ran Baseline, DFG and FTL code. Bun's fork
 drops the API lock from context release, so the probe releases its context
-under a `JSLockHolder`.
+under a `JSLockHolder`; teardown then passed on the console too.
 
 ## NXT runtime, networking and graphical UI
 
