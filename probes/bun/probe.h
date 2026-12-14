@@ -20,6 +20,7 @@ extern "C" {
 // Both directories end in a backslash. Each returns the number of failed checks.
 int bun_probe(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir);
 int bun_ipc(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir);
+int bun_t3(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir);
 // The grid as Bun's latest update left it, for drawing.
 void bun_ipc_snapshot(BunIpcGrid *grid);
 #ifdef __cplusplus

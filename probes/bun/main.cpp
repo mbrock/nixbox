@@ -24,7 +24,9 @@ static int run(void *)
 {
     FILE *report = std::fopen(report_path.c_str(), "w");
     if (!report) return 1;
-#if BUN_PROBE_IPC
+#if BUN_PROBE_T3
+    const int failures = bun_t3(report, package_dir.c_str(), output_dir.c_str());
+#elif BUN_PROBE_IPC
     const int failures = bun_ipc(report, package_dir.c_str(), output_dir.c_str());
 #else
     const int failures = bun_probe(report, package_dir.c_str(), output_dir.c_str());
@@ -59,7 +61,9 @@ int main(int, char **)
         SDL_RenderClear(renderer);
         SDL_SetRenderScale(renderer, 2, 2);
         SDL_SetRenderDrawColorFloat(renderer, 0.98f, 0.85f, 0.6f, 1);
-#if BUN_PROBE_IPC
+#if BUN_PROBE_T3
+        SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4 running the shared T3 Code workload");
+#elif BUN_PROBE_IPC
         SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4 child process driving this grid over pipes");
 #else
         SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4, built from source on Linux, inside an Xbox package");

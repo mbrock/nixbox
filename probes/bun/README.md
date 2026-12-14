@@ -148,6 +148,32 @@ run to run. They could come from garbage collection or OS scheduling on either
 side; these runs do not tell them apart. A UI built this way should render from
 the last update it has and never block a frame on Bun.
 
+## The shared T3 Code workload
+
+`t3Workload = <bundle>` builds `Nixbox.bun-t3`, which runs the T3 Code
+benchmark shared with the QuickJS, Hermes and JSC probes
+(`probes/t3-bench/workload`). The host [t3.c](t3.c) starts three fresh
+`bun.exe` children in turn. Each runs [t3-driver.js](t3-driver.js), which
+prints `ready` before loading anything. The host then has it evaluate the
+bundle as a classic script with indirect `eval`, and makes the contract's
+calls in order, one stdin line each: `benchInit()`, every `benchSwitch(i)`,
+then every `benchUpdate(i)`.
+
+Each run reports:
+
+- time to ready: from `CreateProcessW` to the `ready` line;
+- evaluation: in Bun around `eval`, and from the host around the command;
+- init, and each switch and update: timed in Bun around the call alone, and
+  by the host from writing the command to reading the result, which adds the
+  pipe. For each it gives the median, p95, max, and how many took over 16.67 ms.
+
+The host folds the returned values the same way as the contract,
+`h = (h ^ v) * 16777619` from 2166136261, separately for switches and updates.
+It compares them, and init's value, with `benchInfo.expected`, and requires all
+three runs to agree. Under Wine a stand-in workload with the same API passed,
+and the checks failed as they should with a wrong expected value and with a
+call that throws.
+
 ## Limits and next steps
 
 These results establish a short `bun -e` run and a 3600-frame stdin/stdout

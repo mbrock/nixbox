@@ -12,6 +12,7 @@
 #include <wchar.h>
 
 #include "probe.h"
+#include "child.h"
 
 // Hidden from the app partition; probe.def imports them from KERNELBASE.
 __declspec(dllimport) BOOL WINAPI CreatePipe(PHANDLE, PHANDLE, LPSECURITY_ATTRIBUTES, DWORD);
@@ -29,12 +30,6 @@ __declspec(dllimport) BOOL WINAPI SetHandleInformation(HANDLE, DWORD, DWORD);
 #define W BUN_IPC_W
 #define H BUN_IPC_H
 
-typedef struct {
-    HANDLE process, in, out; // child, our write end of its stdin, our read end of its stdout
-    char buffer[65536];
-    size_t start, end;
-    double spawned_at;
-} Child;
 
 static SRWLOCK ui_lock = SRWLOCK_INIT;
 static BunIpcGrid ui; // what the view draws, built only from Bun's updates
@@ -46,7 +41,7 @@ void bun_ipc_snapshot(BunIpcGrid *out)
     ReleaseSRWLockShared(&ui_lock);
 }
 
-static double now_us(void)
+double now_us(void)
 {
     static LARGE_INTEGER frequency;
     if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
@@ -87,14 +82,14 @@ static void frame_events(char *events)
     events[n] = 0;
 }
 
-static int write_line(Child *c, const char *line)
+int write_line(Child *c, const char *line)
 {
     DWORD written;
     return WriteFile(c->in, line, (DWORD)strlen(line), &written, NULL) && written == strlen(line);
 }
 
 // One line without its newline, or NULL at end of stream.
-static char *read_line(Child *c)
+char *read_line(Child *c)
 {
     for (;;) {
         char *newline = memchr(c->buffer + c->start, '\n', c->end - c->start);
@@ -117,8 +112,8 @@ static char *read_line(Child *c)
     }
 }
 
-static int start_child(FILE *report, Child *c, const wchar_t *package_dir, const wchar_t *output_dir,
-                       const wchar_t *label)
+int start_child(FILE *report, Child *c, const wchar_t *package_dir, const wchar_t *output_dir,
+                const wchar_t *label, const wchar_t *script)
 {
     memset(c, 0, sizeof *c);
     SECURITY_ATTRIBUTES inherit = {sizeof inherit, NULL, TRUE};
@@ -131,10 +126,10 @@ static int start_child(FILE *report, Child *c, const wchar_t *package_dir, const
     SetHandleInformation(c->in, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(c->out, HANDLE_FLAG_INHERIT, 0);
     wchar_t err_path[MAX_PATH], command[2 * MAX_PATH];
-    swprintf(err_path, MAX_PATH, L"%lsbun-ipc-%ls.err", output_dir, label);
+    swprintf(err_path, MAX_PATH, L"%lsbun-%ls.err", output_dir, label);
     HANDLE child_err = CreateFileW(err_path, GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS,
                                    FILE_ATTRIBUTE_NORMAL, NULL);
-    swprintf(command, 2 * MAX_PATH, L"\"%lsbun.exe\" \"%lsipc.js\"", package_dir, package_dir);
+    swprintf(command, 2 * MAX_PATH, L"\"%lsbun.exe\" \"%ls%ls\"", package_dir, package_dir, script);
     STARTUPINFOW startup = {sizeof startup};
     startup.dwFlags = STARTF_USESTDHANDLES;
     startup.hStdInput = child_in;
@@ -159,7 +154,7 @@ static int start_child(FILE *report, Child *c, const wchar_t *package_dir, const
     return 1;
 }
 
-static int wait_ready(FILE *report, Child *c, const char *label)
+int wait_ready(FILE *report, Child *c, const char *label)
 {
     char *line = read_line(c);
     if (!line || strncmp(line, "ready ", 6)) {
@@ -170,7 +165,7 @@ static int wait_ready(FILE *report, Child *c, const char *label)
     return 1;
 }
 
-static int compare_double(const void *a, const void *b)
+int compare_double(const void *a, const void *b)
 {
     double x = *(const double *)a, y = *(const double *)b;
     return (x > y) - (x < y);
@@ -283,7 +278,7 @@ static int session(FILE *report, Child *c)
     return failures + (mismatches != 0);
 }
 
-static DWORD exit_within(Child *c, DWORD ms, double *took)
+DWORD exit_within(Child *c, DWORD ms, double *took)
 {
     double t0 = now_us();
     DWORD code = STILL_ACTIVE;
@@ -292,7 +287,7 @@ static DWORD exit_within(Child *c, DWORD ms, double *took)
     return code;
 }
 
-static void close_child(Child *c)
+void close_child(Child *c)
 {
     if (c->in) CloseHandle(c->in);
     CloseHandle(c->out);
@@ -305,7 +300,7 @@ typedef BOOL(WINAPI *SetJob)(HANDLE, JOBOBJECTINFOCLASS, LPVOID, DWORD);
 typedef BOOL(WINAPI *AssignJob)(HANDLE, HANDLE);
 
 // A hung child would block read_line forever; ending it ends the stream.
-static DWORD WINAPI watchdog(void *process)
+DWORD WINAPI watchdog(void *process)
 {
     if (WaitForSingleObject(process, 120000) == WAIT_TIMEOUT) TerminateProcess(process, 97);
     return 0;
@@ -319,7 +314,7 @@ int bun_ipc(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir)
     LOG("bun ipc: package %ls", package_dir);
 
     // 1. The session, ending with a requested quit.
-    if (!start_child(report, &c, package_dir, output_dir, L"session"))
+    if (!start_child(report, &c, package_dir, output_dir, L"session", L"ipc.js"))
         return LOG("COMPLETE: aborted"), 1;
     HANDLE guard;
     DuplicateHandle(GetCurrentProcess(), c.process, GetCurrentProcess(), &guard, 0, FALSE,
@@ -343,7 +338,7 @@ int bun_ipc(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir)
 
     // 2. A host that closes the child's stdin, as when it stops sending.
     LOG("shutdown at end of input: starting a second child");
-    if (start_child(report, &c, package_dir, output_dir, L"eof") && wait_ready(report, &c, "eof")) {
+    if (start_child(report, &c, package_dir, output_dir, L"eof", L"ipc.js") && wait_ready(report, &c, "eof")) {
         CloseHandle(c.in);
         c.in = NULL;
         code = exit_within(&c, 5000, &took);
@@ -367,7 +362,7 @@ int bun_ipc(FILE *report, const wchar_t *package_dir, const wchar_t *output_dir)
     if (!job || !set_job(job, JobObjectExtendedLimitInformation, &limits, sizeof limits)) {
         LOG("FAIL job: cannot create a kill-on-close job (error %lu)", GetLastError());
         ++failures;
-    } else if (start_child(report, &c, package_dir, output_dir, L"job")) {
+    } else if (start_child(report, &c, package_dir, output_dir, L"job", L"ipc.js")) {
         BOOL assigned = assign_job(job, c.process);
         DWORD error = GetLastError();
         if (assigned && wait_ready(report, &c, "job")) {
