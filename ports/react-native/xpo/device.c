@@ -14,23 +14,23 @@ static const char *const regions[] = {
     "MX", "NL", "NZ", "NO", "PL", "PT", "SG", "SK", "ZA", "ES", "SE", "CH", "TW", "GB", "US", "RU", "ZZ", "TR", "AR", "SA", "IL", "AE",
 };
 
+// tag is a BCP 47 language tag ("en-US", "zh-Hant-TW", "nb"), country the
+// home region ("US").
 static void locale_indexes(int *language, int *region) {
+  char tag[64], country[16];
+  xpo_platform_locale(tag, sizeof(tag), country, sizeof(country));
   *language = 0;
   *region = 0;
-  int count = 0;
-  SDL_Locale **locales = SDL_GetPreferredLocales(&count);
-  if (!locales || count == 0 || !locales[0]->language) {
-    SDL_free(locales);
-    return;
-  }
-  const char *code = locales[0]->language;
-  const char *country = locales[0]->country ? locales[0]->country : "";
+  char code[8] = {0};
+  SDL_strlcpy(code, tag, sizeof(code));
+  char *dash = SDL_strchr(code, '-');
+  if (dash) *dash = 0;
   char name[8] = {0};
   if (SDL_strcasecmp(code, "zh") == 0) {
-    bool isTraditional = !SDL_strcasecmp(country, "TW") || !SDL_strcasecmp(country, "HK") || !SDL_strcasecmp(country, "MO");
+    bool isTraditional = SDL_strstr(tag, "Hant") || SDL_strstr(tag, "-TW") || SDL_strstr(tag, "-HK") || SDL_strstr(tag, "-MO");
     SDL_strlcpy(name, isTraditional ? "zh-TW" : "zh-CN", sizeof(name));
   } else {
-    SDL_strlcpy(name, SDL_strcasecmp(code, "no") == 0 ? "nb" : code, sizeof(name));
+    SDL_strlcpy(name, SDL_strcasecmp(code, "no") == 0 || SDL_strcasecmp(code, "nn") == 0 ? "nb" : code, sizeof(name));
   }
   for (int index = 1; index < (int)SDL_arraysize(languages); index++) {
     if (SDL_strcasecmp(name, languages[index]) == 0) *language = index;
@@ -38,7 +38,6 @@ static void locale_indexes(int *language, int *region) {
   for (int index = 1; index < (int)SDL_arraysize(regions); index++) {
     if (SDL_strcasecmp(country, regions[index]) == 0 && SDL_strcmp(regions[index], "ZZ") != 0) *region = index;
   }
-  SDL_free(locales);
 }
 
 static void set_number(JSContext *context, JSValue object, const char *name, double value) {

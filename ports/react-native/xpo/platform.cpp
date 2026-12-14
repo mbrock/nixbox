@@ -5,6 +5,7 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Networking.Connectivity.h>
+#include <winrt/Windows.System.UserProfile.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.System.Profile.h>
 
@@ -87,6 +88,18 @@ extern "C" void xpo_platform_device_family(char *family, size_t capacity) {
   family[0] = 0;
   try {
     copy(family, capacity, Profile::AnalyticsInfo::VersionInfo().DeviceFamily());
+  } catch (...) {
+  }
+}
+
+// The user's first preferred language, such as "en-US", and home region,
+// such as "US".
+extern "C" void xpo_platform_locale(char *language, size_t languageCapacity, char *region, size_t regionCapacity) {
+  language[0] = region[0] = 0;
+  try {
+    auto languages = UserProfile::GlobalizationPreferences::Languages();
+    if (languages.Size() > 0) copy(language, languageCapacity, languages.GetAt(0));
+    copy(region, regionCapacity, UserProfile::GlobalizationPreferences::HomeGeographicRegion());
   } catch (...) {
   }
 }

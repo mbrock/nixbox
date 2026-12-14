@@ -10,6 +10,7 @@ declare const __test: {
   note(text: string): void;
   rawContains(path: string, needle: string): boolean;
   rumbleResult(): number;
+  frames(): number;
   done(): void;
 };
 
@@ -24,7 +25,14 @@ async function rejects(promise: Promise<unknown>, code: string) {
   }
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 async function run() {
+  // As T3 does on a thread switch, before the device can have opened.
+  const toneStart = Date.now();
+  await playToneAsync({ frequency: 660, durationMs: 35, volume: 0.12, waveform: "triangle" });
+  check("A tone at startup settles", Date.now() - toneStart < 1000, `${Date.now() - toneStart} ms`);
+
   // Persists across launches: each run sees the previous run's count.
   const previous = Number((await AsyncStorage.getItem("launches")) ?? "0");
   const secret = `session-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -73,7 +81,20 @@ async function run() {
   __test.note(`App memory headroom ${Math.round(free / 1048576)} MB; ethernet ${link.isConnected ? `${link.speedInMbps} Mb/s` : "not connected"}`);
   check("Free memory", free > 0);
 
-  check("Audio device starts", await audioAvailable());
+  const askStart = Date.now();
+  const availableAtOnce = await audioAvailable();
+  check("audioStart returns without waiting for the device", Date.now() - askStart < 50, `${Date.now() - askStart} ms`);
+  const framesBefore = __test.frames();
+  const waitStart = Date.now();
+  let available = availableAtOnce;
+  while (!available && Date.now() - waitStart < 10000) {
+    await sleep(100);
+    available = await audioAvailable();
+  }
+  await sleep(100);
+  const frames = __test.frames() - framesBefore;
+  check("Frames keep drawing while audio starts", frames >= 3, `${frames} frames in ${Date.now() - waitStart} ms`);
+  check("Audio device starts", available, available ? `${Date.now() - waitStart} ms after asking` : "not within 10 s");
   const started = Date.now();
   await playToneAsync({ frequency: 660, durationMs: 35, volume: 0.12, waveform: "triangle" });
   await playToneAsync({ frequency: 990, durationMs: 120, volume: 0.15, waveform: "sine" });

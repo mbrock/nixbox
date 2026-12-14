@@ -13,7 +13,7 @@
 #define MAX_LINES 48
 
 static char lines[MAX_LINES][200];
-static int lineCount, checks, failed;
+static int lineCount, checks, failed, frameCount;
 static bool isDone;
 static char reportPath[1024];
 
@@ -67,6 +67,10 @@ static JSValue js_rumble_result(JSContext *context, JSValueConst self, int argc,
   return JS_NewInt32(context, xpo_haptics_last_result());
 }
 
+static JSValue js_frames(JSContext *context, JSValueConst self, int argc, JSValueConst *argv) {
+  return JS_NewInt32(context, frameCount);
+}
+
 static JSValue js_done(JSContext *context, JSValueConst self, int argc, JSValueConst *argv) {
   char line[64];
   SDL_snprintf(line, sizeof(line), "COMPLETE: %d checks, %d failed", checks, failed);
@@ -100,6 +104,7 @@ int xpo_test_main(void) {
   js_runtime_register_function(runtime, "__test", "rawContains", js_raw_contains, 2);
   js_runtime_register_function(runtime, "__test", "rumbleResult", js_rumble_result, 0);
   js_runtime_register_function(runtime, "__test", "done", js_done, 0);
+  js_runtime_register_function(runtime, "__test", "frames", js_frames, 0);
 
   SDL_Gamepad *gamepad = NULL;
   int count = 0;
@@ -140,5 +145,6 @@ int xpo_test_main(void) {
     }
     SDL_SetRenderScale(renderer, 1, 1);
     SDL_RenderPresent(renderer);
+    frameCount++;
   }
 }

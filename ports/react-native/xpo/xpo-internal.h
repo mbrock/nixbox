@@ -47,6 +47,7 @@ void xpo_platform_start(void);  // begins the user query on a worker thread
 bool xpo_platform_user(int index, XpoUser *user);
 void xpo_platform_os_version(char *version, size_t capacity);
 void xpo_platform_device_family(char *family, size_t capacity);
+void xpo_platform_locale(char *language, size_t languageCapacity, char *region, size_t regionCapacity);
 double xpo_platform_free_memory(void);
 uint32_t xpo_platform_ethernet_link(void);
 

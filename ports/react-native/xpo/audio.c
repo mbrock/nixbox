@@ -1,6 +1,10 @@
 // xpo-audio's native half: synthesized tones (playToneAsync) mixed into one
 // SDL audio stream. SDL calls the mixer with the stream locked, so the JS
-// thread takes the same lock to change voices. audioFinished promises are
+// thread takes the same lock to change voices. The device opens on a worker
+// thread started at install: SDL's UWP WASAPI backend blocks until
+// ActivateAudioInterfaceAsync completes, which never happened while it
+// blocked the host's main thread on Xbox. Until the device is ready,
+// audioStart answers false and tones are dropped (they resolve false). audioFinished promises are
 // settled from rnx_xpo_tick. This port bundles no .wav assets, so Sound
 // reports none (createAsync rejects, as upstream does for a missing asset).
 #include <SDL3/SDL.h>
@@ -29,8 +33,10 @@ typedef struct {
   XpoPromise promise;
 } Waiter;
 
-static SDL_AudioStream *stream;
-static bool hasTriedStart;
+typedef enum { AUDIO_IDLE, AUDIO_STARTING, AUDIO_READY, AUDIO_FAILED } AudioState;
+
+static SDL_AudioStream *stream;  // set before state becomes AUDIO_READY
+static SDL_AtomicInt state;
 static Voice voices[VOICE_COUNT];
 static Waiter waiters[WAITER_COUNT];
 static int waiterCount;
@@ -82,22 +88,35 @@ static void SDLCALL mix(void *userdata, SDL_AudioStream *audio, int additionalAm
   }
 }
 
-static bool start(void) {
-  if (hasTriedStart) return stream != NULL;
-  hasTriedStart = true;
+static int SDLCALL open_device(void *unused) {
+  SDL_AudioStream *opened = NULL;
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
     SDL_Log("xpo: audio unavailable: %s", SDL_GetError());
-    return false;
+  } else {
+    SDL_AudioSpec spec = {SDL_AUDIO_F32, CHANNELS, SAMPLE_RATE};
+    opened = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, mix, NULL);
+    if (opened && !SDL_ResumeAudioStreamDevice(opened)) {
+      SDL_DestroyAudioStream(opened);
+      opened = NULL;
+    }
+    if (!opened) SDL_Log("xpo: audio device failed: %s", SDL_GetError());
   }
-  SDL_AudioSpec spec = {SDL_AUDIO_F32, CHANNELS, SAMPLE_RATE};
-  stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, mix, NULL);
-  if (!stream || !SDL_ResumeAudioStreamDevice(stream)) {
-    SDL_Log("xpo: audio device failed: %s", SDL_GetError());
-    if (stream) SDL_DestroyAudioStream(stream);
-    stream = NULL;
-  }
-  return stream != NULL;
+  stream = opened;
+  SDL_SetAtomicInt(&state, opened ? AUDIO_READY : AUDIO_FAILED);
+  return 0;
 }
+
+// Begins opening the device if nobody has; never waits for it.
+static bool start(void) {
+  if (SDL_CompareAndSwapAtomicInt(&state, AUDIO_IDLE, AUDIO_STARTING)) {
+    SDL_Thread *thread = SDL_CreateThread(open_device, "xpo-audio", NULL);
+    if (thread) SDL_DetachThread(thread);
+    else SDL_SetAtomicInt(&state, AUDIO_FAILED);
+  }
+  return SDL_GetAtomicInt(&state) == AUDIO_READY;
+}
+
+static bool ready(void) { return SDL_GetAtomicInt(&state) == AUDIO_READY; }
 
 // The voice with this handle, if it still has its slot. Call with the lock.
 static Voice *find(int32_t handle) {
@@ -150,7 +169,7 @@ static JSValue js_finished(JSContext *context, JSValueConst self, int argc, JSVa
   XpoPromise promise;
   JSValue result = xpo_promise_create(context, &promise);
   VoiceState state = VOICE_FREE;
-  if (stream) {
+  if (ready()) {
     SDL_LockAudioStream(stream);
     Voice *voice = find(handle);
     if (voice) state = voice->state;
@@ -166,7 +185,7 @@ static JSValue js_finished(JSContext *context, JSValueConst self, int argc, JSVa
 
 static JSValue js_stop(JSContext *context, JSValueConst self, int argc, JSValueConst *argv) {
   int32_t handle = handle_arg(context, argv[0]);
-  if (!stream) return JS_UNDEFINED;
+  if (!ready()) return JS_UNDEFINED;
   SDL_LockAudioStream(stream);
   Voice *voice = find(handle);
   if (voice && voice->state == VOICE_PLAYING) voice->state = VOICE_STOPPED;
@@ -178,7 +197,7 @@ static JSValue js_set_volume(JSContext *context, JSValueConst self, int argc, JS
   int32_t handle = handle_arg(context, argv[0]);
   double volume = 0;
   JS_ToFloat64(context, &volume, argv[1]);
-  if (!stream) return JS_UNDEFINED;
+  if (!ready()) return JS_UNDEFINED;
   SDL_LockAudioStream(stream);
   Voice *voice = find(handle);
   if (voice) voice->volume = (float)SDL_clamp(volume, 0.0, 1.0);
@@ -189,7 +208,7 @@ static JSValue js_set_volume(JSContext *context, JSValueConst self, int argc, JS
 static JSValue js_position(JSContext *context, JSValueConst self, int argc, JSValueConst *argv) {
   int32_t handle = handle_arg(context, argv[0]);
   double positionMs = -1;
-  if (stream) {
+  if (ready()) {
     SDL_LockAudioStream(stream);
     Voice *voice = find(handle);
     if (voice && voice->state == VOICE_PLAYING) positionMs = voice->position * 1000.0 / SAMPLE_RATE;
@@ -210,7 +229,7 @@ static JSValue js_play_sound(JSContext *context, JSValueConst self, int argc, JS
 static JSValue js_stats(JSContext *context, JSValueConst self, int argc, JSValueConst *argv) {
   uint32_t active = 0, submitted = 0, callbacks = 0;
   float peak = 0;
-  if (stream) {
+  if (ready()) {
     SDL_LockAudioStream(stream);
     for (int index = 0; index < VOICE_COUNT; index++) active += voices[index].state == VOICE_PLAYING;
     submitted = submittedFrameCount;
@@ -220,7 +239,7 @@ static JSValue js_stats(JSContext *context, JSValueConst self, int argc, JSValue
     SDL_UnlockAudioStream(stream);
   }
   JSValue stats = JS_NewObject(context);
-  JS_SetPropertyStr(context, stats, "isRunning", JS_NewBool(context, stream != NULL));
+  JS_SetPropertyStr(context, stats, "isRunning", JS_NewBool(context, ready()));
   JS_SetPropertyStr(context, stats, "submittedFrameCount", JS_NewUint32(context, submitted));
   JS_SetPropertyStr(context, stats, "callbackCount", JS_NewUint32(context, callbacks));
   JS_SetPropertyStr(context, stats, "primedFrameCount", JS_NewUint32(context, 0));
@@ -231,6 +250,7 @@ static JSValue js_stats(JSContext *context, JSValueConst self, int argc, JSValue
 }
 
 void xpo_audio_install(JSContext *context) {
+  start();  // so the device is usually ready by the first tone
   xpo_register(context, "audioStart", js_start, 0);
   xpo_register(context, "audioPlayTone", js_play_tone, 4);
   xpo_register(context, "audioSoundInfo", js_sound_info, 1);
@@ -243,7 +263,7 @@ void xpo_audio_install(JSContext *context) {
 }
 
 void xpo_audio_tick(JSContext *context) {
-  if (!stream || waiterCount == 0) return;
+  if (!ready() || waiterCount == 0) return;
   SDL_LockAudioStream(stream);
   VoiceState states[WAITER_COUNT];
   for (int index = 0; index < waiterCount; index++) {
