@@ -34,13 +34,13 @@ force-included `uwp-compat.h`, and SDL3, as the port's own build has.
 - **Haptics.** `vibrate` records the request; the tick applies it with
   `SDL_RumbleGamepad`. Only user 0, the host's gamepad, exists.
 - **Audio.** Tones (sine, square, sawtooth, triangle, with short attack and
-  release ramps) are mixed into one 48 kHz SDL audio stream.
-  `playToneAsync` resolves once its tone has played. The device opens on a
-  worker thread started by `rnx_xpo_install`: SDL's UWP WASAPI backend blocks
-  until `ActivateAudioInterfaceAsync` completes, and on the Xbox that never
-  happened while it blocked the host's main thread, which hung the app before
-  its first frame. Until the device is ready, `isAvailableAsync` answers false
-  and tones resolve at once without sound. Bundled `.wav` sounds
+  release ramps) are mixed into one 48 kHz XAudio2 source voice.
+  `playToneAsync` resolves once its tone has played. The output opens on a
+  worker thread started by `rnx_xpo_install`, so JS never waits for it; until
+  it is ready, `isAvailableAsync` answers false and tones resolve at once
+  without sound. SDL's audio is not used: on Xbox Series X its UWP WASAPI
+  backend hung the app's main thread, and even on a worker thread never
+  opened a device within 10 s. Bundled `.wav` sounds
   are not supported: `Sound.createAsync` rejects as for a missing asset.
 - **Device.** OS version as `kernelVersion`, device family as
   `dashboardVersion`, SDL's core count, RAM and display mode, the language
@@ -63,6 +63,6 @@ nix run .#deploy -- build-output/xpo-test --screenshot build-output/xpo-test.png
 [checks.ts](test/checks.ts) and runs them in upstream's QuickJS runtime
 through the same two hooks. It writes `LocalState/nixbox/xpo-test/report.txt`,
 ending in `COMPLETE: 19 checks, 0 failed`. Three checks guard the audio
-startup: a tone requested before the device opens settles, `audioStart`
-returns within 50 ms, and frames keep drawing while the device opens. A second launch must report
+startup: a tone requested before the output opens settles at once,
+`audioStart` returns within 50 ms, and frames keep drawing while it opens. A second launch must report
 `Launch 2 (previous runs stored 1)`, which shows the data persisted.

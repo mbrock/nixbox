@@ -36,6 +36,13 @@ bool xpo_directory_create(const char *path);
 const char *xpo_file_status_name(XpoFileStatus status);
 uint32_t xpo_file_last_error(void);
 
+// audio.c and xaudio.cpp: the mixer and the output that pulls from it.
+#define XPO_AUDIO_SAMPLE_RATE 48000
+#define XPO_AUDIO_CHANNELS 2
+void xpo_audio_render(float *buffer, int frames);  // interleaved stereo
+bool xpo_xaudio_start(char *error, size_t capacity);
+const char *xpo_audio_error(void);  // "" once running
+
 // platform.cpp: WinRT queries.
 typedef struct {
   int signInState;  // 0 signed out, 1 locally, 2 to Xbox Live

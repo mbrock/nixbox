@@ -11,6 +11,7 @@ declare const __test: {
   rawContains(path: string, needle: string): boolean;
   rumbleResult(): number;
   frames(): number;
+  audioError(): string;
   done(): void;
 };
 
@@ -28,10 +29,11 @@ async function rejects(promise: Promise<unknown>, code: string) {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function run() {
-  // As T3 does on a thread switch, before the device can have opened.
+  // As T3 does on a thread switch, before the output can have opened: the
+  // tone is dropped and must settle at once rather than wait for audio.
   const toneStart = Date.now();
   await playToneAsync({ frequency: 660, durationMs: 35, volume: 0.12, waveform: "triangle" });
-  check("A tone at startup settles", Date.now() - toneStart < 1000, `${Date.now() - toneStart} ms`);
+  check("A tone before audio is ready settles at once", Date.now() - toneStart < 1000, `${Date.now() - toneStart} ms`);
 
   // Persists across launches: each run sees the previous run's count.
   const previous = Number((await AsyncStorage.getItem("launches")) ?? "0");
@@ -71,7 +73,7 @@ async function run() {
   check("deleteAsync removes the file", !(await FileSystem.getInfoAsync("plain.txt")).exists);
 
   __test.note(`Device: OS ${kernelVersion}, ${dashboardVersion}, ${processorCount} cores, ${Math.round(totalMemory / 1048576)} MB, ` +
-    `${language}-${region}, ${videoMode.width}x${videoMode.height}@${videoMode.refreshRate}`);
+    `${language}-${region}, ${videoMode.width}x${videoMode.height} ${videoMode.refreshRate} Hz`);
   check("Device constants", typeof kernelVersion === "string" && kernelVersion !== "unknown" && processorCount > 0 && totalMemory > 0);
   const user = await getUserAsync(0);
   __test.note(`User 0: ${user.signInState}, gamertag ${user.gamertag ?? "(none)"}`);
@@ -94,7 +96,7 @@ async function run() {
   await sleep(100);
   const frames = __test.frames() - framesBefore;
   check("Frames keep drawing while audio starts", frames >= 3, `${frames} frames in ${Date.now() - waitStart} ms`);
-  check("Audio device starts", available, available ? `${Date.now() - waitStart} ms after asking` : "not within 10 s");
+  check("Audio device starts", available, available ? `${Date.now() - waitStart} ms after asking` : `not within 10 s: ${__test.audioError()}`);
   const started = Date.now();
   await playToneAsync({ frequency: 660, durationMs: 35, volume: 0.12, waveform: "triangle" });
   await playToneAsync({ frequency: 990, durationMs: 120, volume: 0.15, waveform: "sine" });
