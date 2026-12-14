@@ -49,7 +49,13 @@ The shell owns the window and the loop:
    frame, next to `gpu_wait_vblank`.
 4. Check `gpu_d3d12_error()` after init and after frames. When it is non-NULL,
    every `gpu_*` call is a no-op, `gpu_allocate_vertices` returns NULL, and
-   textures keep their CPU pixels, so the shell can switch to the software path.
+   textures keep their CPU pixels. `gpu-host.c` defines the same symbols, so
+   the software renderer is a separate build, not an in-process fallback; log
+   the error and exit.
+
+An SDL3 shell works the same way: pass
+`SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER)`,
+create no SDL renderer, and let `SDL_PollEvent` pump the dispatcher.
 
 The swap chain has a fixed 1280x720 size with `DXGI_SCALING_STRETCH`, so the
 shell does not need to handle `SizeChanged`.
