@@ -68,12 +68,25 @@ int main(int, char **)
 #else
         SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4, built from source on Linux, inside an Xbox package");
 #endif
-        SDL_SetRenderScale(renderer, 1.5f, 1.5f);
+        // Two 920-pixel columns of 10-pixel characters. Lines longer than a
+        // column wrap onto indented rows, so no line runs into the next column;
+        // bun.txt in LocalState keeps every line whole.
+        constexpr float scale = 1.25f;
+        constexpr int width = 91, rows_per_column = 49;
+        SDL_SetRenderScale(renderer, scale, scale);
         SDL_SetRenderDrawColorFloat(renderer, 0.9f, 0.93f, 0.96f, 1);
         std::ifstream log{report_path};
         int row = 0;
-        for (std::string line; std::getline(log, line); ++row)
-            SDL_RenderDebugText(renderer, 32 + (row / 36) * 640, 64 + (row % 36) * 18, line.c_str());
+        for (std::string line; std::getline(log, line);) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            for (size_t at = 0, first = 1; first || at < line.size(); first = 0, ++row) {
+                const std::string piece =
+                    first ? line.substr(0, width) : "    " + line.substr(at, width - 4);
+                at += first ? width : width - 4;
+                SDL_RenderDebugText(renderer, (40 + (row / rows_per_column) * 920) / scale,
+                                    (84 + (row % rows_per_column) * 20) / scale, piece.c_str());
+            }
+        }
         SDL_SetRenderScale(renderer, 1, 1);
 #if BUN_PROBE_IPC
         // Drawn only from Bun's updates: lit tiles and the cursor.

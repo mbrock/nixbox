@@ -180,7 +180,7 @@ nix build --impure -o build-output/bun-t3 --expr "import ./probes/t3-bench/bun {
 nix run .#deploy -- build-output/bun-t3 --screenshot build-output/bun-t3.png
 ```
 
-![The T3 report on the Xbox: three runs, every checksum matching](../../docs/assets/bun-t3.png)
+![The T3 report on the Xbox: four runs, every checksum matching](../../docs/assets/bun-t3.png)
 
 ### Series X results (2026-12-14)
 
@@ -239,8 +239,15 @@ worst at 70.2 ms. So the stalls happen inside Bun's call as well as in the
 pipe and scheduling, and one clean paced run doesn't rule them out under
 pacing.
 
-On screen, this longer report overlaps where it wraps into a second column.
-The LocalState `bun.txt` holds the complete text.
+A second session, of the package with SHA256
+`b8e76d357ccf2113557d98b2c131f9060eb438c5c49e909a6980b52c411a082e`, showed the
+same pattern and again passed every checksum. Its paced run had 0 of 2064
+results late, and its worst update was 6.7 ms with the pipe. Its lockstep run 3
+had one update of 26.0 ms inside Bun, with two over budget with the pipe.
+
+The host wraps report lines longer than 91 characters onto indented rows, so
+the screen shows the whole report in two columns without overlap. The
+LocalState `bun.txt` keeps every line whole.
 
 ## Limits and next steps
 
