@@ -8,7 +8,10 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib"
   COMMAND "${LLVM_DLLTOOL}" -m i386:x86-64 -d "${CMAKE_CURRENT_SOURCE_DIR}/probe.def"
     -l "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib"
   DEPENDS probe.def VERBATIM)
-add_executable(bun-probe WIN32 main.cpp probe.c "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib")
-target_compile_definitions(bun-probe PRIVATE _CRT_SECURE_NO_WARNINGS)
-target_link_libraries(bun-probe PRIVATE SDL3::SDL3 "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib")
-install(TARGETS bun-probe RUNTIME DESTINATION bin)
+set(PROBE_NAME bun-probe CACHE STRING "executable and LocalState name")
+set(PROBE_IPC 0 CACHE STRING "1 for the IPC probe")
+add_executable(${PROBE_NAME} WIN32 main.cpp probe.c ipc.c "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib")
+target_compile_definitions(${PROBE_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS
+  PROBE_NAME="${PROBE_NAME}" BUN_PROBE_IPC=${PROBE_IPC})
+target_link_libraries(${PROBE_NAME} PRIVATE SDL3::SDL3 "${CMAKE_CURRENT_BINARY_DIR}/probe-api.lib")
+install(TARGETS ${PROBE_NAME} RUNTIME DESTINATION bin)

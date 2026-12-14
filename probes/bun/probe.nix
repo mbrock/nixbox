@@ -2,16 +2,23 @@
 #   nix build --impure --expr '(import ./probes/bun/probe.nix {
 #     xbox = (builtins.getFlake "git+file://'$PWD'").lib.x86_64-linux;
 #     bun = /abs/path/to/bun.exe; })'
-{ xbox, bun }:
+# ipc = true builds the separate IPC probe (ipc.c, ipc.js) under its own identity.
+{ xbox, bun, ipc ? false }:
+let
+  pname = if ipc then "bun-ipc" else "bun-probe";
+in
 xbox.mkXboxApp {
-  pname = "bun-probe";
+  inherit pname;
   version = "0.1.0";
-  displayName = "Bun on Xbox";
-  description = "Bun built from source, run as a child of an SDL host";
+  displayName = if ipc then "Bun IPC on Xbox" else "Bun on Xbox";
+  description =
+    if ipc then "A persistent Bun child driving an SDL view over pipes"
+    else "Bun built from source, run as a child of an SDL host";
   src = xbox.pkgs.lib.fileset.toSource {
     root = ./.;
     fileset = xbox.pkgs.lib.fileset.unions [
       ./CMakeLists.txt
+      ./ipc.c
       ./main.cpp
       ./probe.c
       ./probe.def
@@ -25,10 +32,15 @@ xbox.mkXboxApp {
     xbox.pkgs.python3
   ];
   buildInputs = [ xbox.pkgsXbox.SDL3 ];
+  cmakeFlags = [
+    "-DPROBE_NAME=${pname}"
+    "-DPROBE_IPC=${if ipc then "1" else "0"}"
+  ];
   postInstall = ''
-    mkdir -p "$out/share/bun-probe"
-    python3 ${./xboxify.py} ${bun} "$out/share/bun-probe/bun.exe" \
-      "$out/share/bun-probe/bun-imports.txt"
+    mkdir -p "$out/share/${pname}"
+    python3 ${./xboxify.py} ${bun} "$out/share/${pname}/bun.exe" \
+      "$out/share/${pname}/bun-imports.txt"
+    cp ${./ipc.js} "$out/share/${pname}/ipc.js"
   '';
   capabilities = [ "codeGeneration" ];
 }

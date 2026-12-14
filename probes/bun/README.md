@@ -90,10 +90,69 @@ dump for the package. The first deployment failed every check before reaching
 Bun, because SDL's UCS-2 conversion gave the host empty paths. The host now uses
 `MultiByteToWideChar`.
 
+## Driving a UI over pipes
+
+`ipc = true` builds a separate package, `Nixbox.bun-ipc`. It tests whether a
+persistent Bun child process can run an interactive app's logic without
+rebuilding Bun as a library. [ipc.js](ipc.js) owns a 16×9 grid with a cursor.
+The host [ipc.c](ipc.c) sends simulated controller frames on Bun's stdin, one
+line each, with zero to three d-pad, A or B events from a fixed seed. Bun
+answers each frame with one line that batches the cursor position and every
+tile the frame changed. The host applies only those updates to the grid it
+draws. It also runs an independent C model of the same rules and compares the
+cursor, every tile and Bun's FNV hash on every frame.
+
+```sh
+nix build --impure -o build-output/bun-ipc --expr "(import ./probes/bun/probe.nix {
+  xbox = (builtins.getFlake \"git+file://$PWD\").lib.x86_64-linux;
+  bun = $bun_exe; ipc = true; })"
+nix run .#deploy -- build-output/bun-ipc --screenshot build-output/bun-ipc.png
+```
+
+One session runs these phases in order:
+
+- **Lockstep:** 1000 frames, each sent after the previous update arrives.
+- **Paced:** 600 frames at 60 Hz.
+- **Pipelined:** 2000 frames written by a second thread without waiting.
+
+Three shutdowns follow: `q` (Bun reports its frame count and hash, then exits),
+closing Bun's stdin, and closing a kill-on-close job object holding the child,
+as happens when the host dies. Under Wine, the check failed 3435 of 3600 frames
+when `ipc.js` was deliberately given a wrong B rule.
+
+![The IPC report and the grid Bun's updates drew, on the Xbox](../../docs/assets/bun-ipc.png)
+
+Two Series X runs (2026-12-14) of the package with SHA256
+`98a99d9e402504719fd3b94410ed53afb3f22f01274958e747594718c606b3d7`, each after
+a fresh install:
+
+| Measure | Run 1 | Run 2 |
+| --- | --- | --- |
+| Frames checked against the model | 3600, 0 mismatches | 3600, 0 mismatches |
+| Lockstep round trip, ms (p50 / p95 / p99 / max) | 0.086 / 0.388 / 0.940 / 21.6 | 0.096 / 0.446 / 1.45 / 29.5 |
+| Paced at 60 Hz, ms (p50 / p95 / p99 / max) | 0.210 / 0.419 / 1.58 / 39.8 | 0.208 / 0.438 / 20.4 / 55.5 |
+| Paced updates after the next frame was due | 2 of 600 | 10 of 600 (over the probe's 1% budget) |
+| Pipelined throughput; backlog delay p50 / max | 105,000 frames/s; 5.1 / 8.9 ms | 72,000 frames/s; 7.5 / 11.4 ms |
+| Startup to `ready`, first launch / later | 599 / 47–48 ms | 511 / 42 ms |
+| `q`: `bye`, then exit code 0 | 0.8 ms, then 16.9 ms | 1.2 ms, then 22.1 ms |
+| Closing stdin: exit code 0 | 12.6 ms | 12.0 ms |
+| Closing the job: child gone | 6.0 ms | 7.1 ms |
+| Final line | `COMPLETE: 0 failed checks` | `COMPLETE: 1 failed checks` (the late frames) |
+
+Both runs ended with `bye 3600 3163259341`, the model's own hash. Afterwards
+only the host process was running, with no `bun.exe` and no crash dump for the
+package.
+
+The medians are far below a frame, but stalls of 20–55 ms occur and vary from
+run to run. They could come from garbage collection or OS scheduling on either
+side; these runs do not tell them apart. A UI built this way should render from
+the last update it has and never block a frame on Bun.
+
 ## Limits and next steps
 
-These results establish a short `bun -e` run as a child process. They do not
-cover:
+These results establish a short `bun -e` run and a 3600-frame stdin/stdout
+session with a Bun child process. The IPC frames are simulated, not read from
+a real controller, and the session lasts seconds. The results do not cover:
 
 - **Networking.** `fetch`, `Bun.serve` and DNS were not exercised, and the
   package declares no network capability.

@@ -1,8 +1,11 @@
 LIBRARY KERNELBASE.dll
 EXPORTS
   CreateFileW
+  CreatePipe
   CreateProcessW
+  DuplicateHandle
   GetExitCodeProcess
   LoadLibraryExW
   SetEnvironmentVariableW
+  SetHandleInformation
   TerminateProcess

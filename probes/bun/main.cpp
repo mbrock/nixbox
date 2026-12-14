@@ -24,7 +24,11 @@ static int run(void *)
 {
     FILE *report = std::fopen(report_path.c_str(), "w");
     if (!report) return 1;
+#if BUN_PROBE_IPC
+    const int failures = bun_ipc(report, package_dir.c_str(), output_dir.c_str());
+#else
     const int failures = bun_probe(report, package_dir.c_str(), output_dir.c_str());
+#endif
     std::fclose(report);
     return failures;
 }
@@ -38,14 +42,14 @@ int main(int, char **)
                                      &renderer))
         return 1;
     SDL_SetRenderVSync(renderer, 1);
-    char *pref = SDL_GetPrefPath("nixbox", "bun-probe");
+    char *pref = SDL_GetPrefPath("nixbox", PROBE_NAME);
     if (!pref) return 1;
     report_path = std::string{pref} + "bun.txt";
     output_dir = widen(pref);
     SDL_free(pref);
     package_dir = widen(SDL_GetBasePath());
     std::remove(report_path.c_str());
-    SDL_Thread *worker = SDL_CreateThread(run, "bun-probe", nullptr);
+    SDL_Thread *worker = SDL_CreateThread(run, PROBE_NAME, nullptr);
 
     for (bool running = true; running;) {
         SDL_Event event;
@@ -55,7 +59,11 @@ int main(int, char **)
         SDL_RenderClear(renderer);
         SDL_SetRenderScale(renderer, 2, 2);
         SDL_SetRenderDrawColorFloat(renderer, 0.98f, 0.85f, 0.6f, 1);
+#if BUN_PROBE_IPC
+        SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4 child process driving this grid over pipes");
+#else
         SDL_RenderDebugText(renderer, 24, 20, "Bun 1.4.4, built from source on Linux, inside an Xbox package");
+#endif
         SDL_SetRenderScale(renderer, 1.5f, 1.5f);
         SDL_SetRenderDrawColorFloat(renderer, 0.9f, 0.93f, 0.96f, 1);
         std::ifstream log{report_path};
@@ -63,6 +71,24 @@ int main(int, char **)
         for (std::string line; std::getline(log, line); ++row)
             SDL_RenderDebugText(renderer, 32 + (row / 36) * 640, 64 + (row % 36) * 18, line.c_str());
         SDL_SetRenderScale(renderer, 1, 1);
+#if BUN_PROBE_IPC
+        // Drawn only from Bun's updates: lit tiles and the cursor.
+        BunIpcGrid grid;
+        bun_ipc_snapshot(&grid);
+        for (int y = 0; y < BUN_IPC_H; ++y)
+            for (int x = 0; x < BUN_IPC_W; ++x) {
+                SDL_FRect tile{1020.0f + x * 52, 160.0f + y * 52, 46, 46};
+                if (grid.tiles[y * BUN_IPC_W + x])
+                    SDL_SetRenderDrawColorFloat(renderer, 0.98f, 0.75f, 0.35f, 1);
+                else
+                    SDL_SetRenderDrawColorFloat(renderer, 0.16f, 0.19f, 0.26f, 1);
+                SDL_RenderFillRect(renderer, &tile);
+            }
+        SDL_FRect cursor{1016.0f + grid.cx * 52, 156.0f + grid.cy * 52, 54, 54};
+        SDL_SetRenderDrawColorFloat(renderer, 0.4f, 0.85f, 1, 1);
+        for (int i = 0; i < 3; ++i, cursor.x += 1, cursor.y += 1, cursor.w -= 2, cursor.h -= 2)
+            SDL_RenderRect(renderer, &cursor);
+#endif
         SDL_RenderPresent(renderer);
     }
     SDL_DetachThread(worker);
