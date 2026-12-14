@@ -3,7 +3,8 @@
 This probe runs Meta's Hermes JavaScript engine, the one React Native ships,
 inside an Xbox UWP app. The JavaScript is compiled ahead of time on Linux by
 `hermesc` into Hermes bytecode; the console only loads and runs it. JS calls
-C++ and C++ calls JS through JSI, React Native's engine interface.
+C++ and C++ calls JS through JSI, React Native's engine interface. It passed all 12
+checks on a real Xbox Series X ([results](#xbox-results-2026-12-14-utc)).
 
 ```sh
 nix build .#hermes-probe -L
@@ -54,3 +55,32 @@ arrays; a `TypeError` caught in JS; `async`/`await` drained from the microtask
 queue; source compiled on the console; a JS `throw` caught in C++ as
 `jsi::JSError`. A full GC then reports heap size, and every frame the render
 loop calls a JS function and draws its result.
+
+## Xbox results (2026-12-14 UTC)
+
+The MSIX built from commit `7f48ba0` (sha256 `c7c62e2e…99e8cb`) was deployed
+under the console lease from the tailnet runner and ran on a real Xbox Series X
+(pid 3328, no crash dump). Its LocalState report:
+
+```text
+VM bytecode version 99, probe.hbc version 99, 4988 bytes
+PASS Linux hermesc output is valid bytecode for this VM
+PASS JS calls a native function
+PASS Native code calls a JS callback
+PASS Classes and super calls
+PASS Destructuring, Map, arrow functions
+PASS JSON round-trip
+PASS Generators
+PASS BigInt, RegExp, typed arrays
+PASS Exceptions unwind inside JS
+PASS async/await through the microtask queue
+PASS Source compiled and run on the console
+PASS JS exception reaches C++ as jsi::JSError
+Heap after full GC: 178 KB allocated, 8192 KB heap
+COMPLETE: 12 checks, 0 failed
+```
+
+The per-frame JS callback was still drawing when the screenshot was taken, 198
+frames in. One run is not evidence of suspend/resume or long-term reliability.
+
+![Hermes's 12 passing checks and the per-frame JS callback on the Xbox](../../docs/assets/hermes-probe.png)
