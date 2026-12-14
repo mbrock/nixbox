@@ -1,0 +1,31 @@
+T3 Code workload on QuickJS 2026-06-04, bytecode written on Linux
+-- run 1 of 3 (fresh engine)
+engine 2.27 ms, read 0.96 ms (65596 bytes), compile/load 0.15 ms, top level 317.08 ms, init 18.85 ms; ready after 339.32 ms
+switch   n 64    median    0.726  p95    1.547  max    1.898 ms  over 16.67 ms: 0
+update   n 2000  median    0.602  p95   11.553  max   13.451 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+heap: 9837 KB malloc'd, 8419 KB in use, 6792 objects
+teardown 2.58 ms
+-- run 2 of 3 (fresh engine)
+engine 0.22 ms, read 0.53 ms (65596 bytes), compile/load 0.17 ms, top level 264.44 ms, init 18.74 ms; ready after 284.09 ms
+switch   n 64    median    0.716  p95    1.530  max    1.848 ms  over 16.67 ms: 0
+update   n 2000  median    0.580  p95   11.540  max   12.166 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+heap: 9837 KB malloc'd, 8419 KB in use, 6792 objects
+teardown 1.44 ms
+-- run 3 of 3 (fresh engine)
+engine 0.29 ms, read 0.58 ms (65596 bytes), compile/load 0.17 ms, top level 263.48 ms, init 18.62 ms; ready after 283.14 ms
+switch   n 64    median    0.724  p95    1.530  max    1.860 ms  over 16.67 ms: 0
+update   n 2000  median    0.577  p95   11.529  max   12.075 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+heap: 9837 KB malloc'd, 8419 KB in use, 6792 objects
+teardown 1.67 ms
+COMPLETE: 0 failed checks

@@ -1,0 +1,28 @@
+T3 Code workload on JavaScriptCore a0970ba0 (Bun's prebuilt), JIT
+-- run 1 of 3 (fresh engine)
+engine 11.47 ms, read 0.55 ms (25874 bytes), compile/load 0.00 ms, top level 157.14 ms, init 14.21 ms; ready after 183.37 ms
+switch   n 64    median    0.273  p95    0.691  max    2.805 ms  over 16.67 ms: 0
+update   n 2000  median    0.087  p95    1.813  max    4.565 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+teardown 12.64 ms
+-- run 2 of 3 (fresh engine)
+engine 0.97 ms, read 0.37 ms (25874 bytes), compile/load 0.00 ms, top level 49.27 ms, init 9.01 ms; ready after 59.62 ms
+switch   n 64    median    0.224  p95    0.433  max    3.100 ms  over 16.67 ms: 0
+update   n 2000  median    0.086  p95    1.873  max    4.137 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+teardown 12.13 ms
+-- run 3 of 3 (fresh engine)
+engine 1.16 ms, read 0.38 ms (25874 bytes), compile/load 0.00 ms, top level 49.38 ms, init 10.73 ms; ready after 61.65 ms
+switch   n 64    median    0.237  p95    0.516  max    2.139 ms  over 16.67 ms: 0
+update   n 2000  median    0.088  p95    1.823  max    4.837 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+teardown 12.08 ms
+COMPLETE: 0 failed checks

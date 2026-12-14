@@ -1,0 +1,31 @@
+T3 Code workload on Hermes 260318099.0.9, source compiled on the console
+-- run 1 of 3 (fresh engine)
+engine 9.80 ms, read 0.49 ms (25874 bytes), compile/load 13.92 ms, top level 234.65 ms, init 16.61 ms; ready after 275.45 ms
+switch   n 64    median    0.479  p95    1.038  max    1.235 ms  over 16.67 ms: 0
+update   n 2000  median    0.527  p95   11.711  max   12.889 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+heap: 18567 KB allocated, 24576 KB heap, peak 16828 KB; GC young 308 (max pause 2 ms), full 6 (max pause 0 ms)
+teardown 5.38 ms
+-- run 2 of 3 (fresh engine)
+engine 1.02 ms, read 0.39 ms (25874 bytes), compile/load 9.90 ms, top level 198.34 ms, init 16.50 ms; ready after 226.16 ms
+switch   n 64    median    0.481  p95    1.051  max    1.246 ms  over 16.67 ms: 0
+update   n 2000  median    0.531  p95   11.652  max   13.155 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+heap: 18567 KB allocated, 24576 KB heap, peak 16828 KB; GC young 308 (max pause 2 ms), full 6 (max pause 0 ms)
+teardown 5.17 ms
+-- run 3 of 3 (fresh engine)
+engine 1.03 ms, read 0.35 ms (25874 bytes), compile/load 7.78 ms, top level 197.88 ms, init 15.90 ms; ready after 222.94 ms
+switch   n 64    median    0.473  p95    1.034  max    1.217 ms  over 16.67 ms: 0
+update   n 2000  median    0.531  p95   11.725  max   12.570 ms  over 16.67 ms: 0
+PASS init 791456795, expected 791456795
+PASS 64 switches fold 3467661775, expected 3467661775
+PASS 2000 updates fold 2863425792, expected 2863425792
+PASS same checksums as run 1
+heap: 18567 KB allocated, 24576 KB heap, peak 16828 KB; GC young 308 (max pause 2 ms), full 6 (max pause 0 ms)
+teardown 5.03 ms
+COMPLETE: 0 failed checks
