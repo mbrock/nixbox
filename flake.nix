@@ -89,6 +89,7 @@
           ricochet = import ./games/ricochet/game.nix xboxLib;
           ricochet-native = import ./games/ricochet/native.nix pkgs;
           supertux = import ./ports/supertux/game.nix xboxLib;
+          react-native-kitchen-sink = import ./ports/react-native/app.nix { xbox = xboxLib; };
           d3d12caps = import ./probes/d3d12-caps/probe.nix xboxLib;
           swapchain = import ./probes/swapchain/probe.nix xboxLib;
           nxt-network = import ./probes/nxt-network/probe.nix {
@@ -151,6 +152,7 @@
                 ricochet
                 ricochet-native
                 supertux
+                react-native-kitchen-sink
                 d3d12caps
                 swapchain
                 nxt-network
@@ -198,6 +200,7 @@
             deploy-sdlgame = app.mkDeploy sdlgame;
             deploy-ricochet = app.mkDeploy ricochet;
             deploy-supertux = app.mkDeploy supertux;
+            deploy-react-native-kitchen-sink = app.mkDeploy react-native-kitchen-sink;
             deploy-d3d12caps = app.mkDeploy d3d12caps;
             deploy-swapchain = app.mkDeploy swapchain;
             deploy-nxt-network = app.mkDeploy nxt-network;
@@ -226,6 +229,7 @@
               ricochet
               ricochet-native
               supertux
+              react-native-kitchen-sink
               nxt-network
               nxt-websocket
               nxt-chat

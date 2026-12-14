@@ -1,0 +1,59 @@
+# An upstream react-native-xbox-360 example on Xbox UWP, with upstream's
+# QuickJS runtime and software renderer. `xbox` is nixbox.lib.<system>.
+# `autoplay` is an optional "frame:button,..." script pressed on start.
+{
+  xbox,
+  example ? "kitchen-sink",
+  displayName ? "Kitchen Sink",
+  autoplay ? null,
+}:
+let
+  upstream = import ./upstream.nix xbox.pkgs;
+  bundle = import ./bundle.nix {
+    inherit (xbox) pkgs;
+    inherit upstream example;
+  };
+in
+xbox.mkXboxApp {
+  pname = "react-native-${example}";
+  # MSIX needs a numeric version; the upstream commit is pinned in upstream.nix.
+  version = "0.1.0.0";
+  inherit displayName;
+  executable = "react-native-xbox.exe";
+  inherit (upstream) src;
+  postPatch = ''
+    mkdir nixbox
+    cp -r ${./compat} nixbox/compat
+    cp -r ${./host} nixbox/host
+    cp ${./js-prelude.c} nixbox/js-prelude.c
+    cp ${./meson.build} meson.build
+    chmod -R u+w nixbox meson.build
+    substituteInPlace native/js/js-runtime.c \
+      --replace-fail 'extern const char js_prelude_source_end[];' 'extern const size_t js_prelude_source_length;' \
+      --replace-fail 'js_prelude_source_end - js_prelude_source' 'js_prelude_source_length'
+    # 64-bit BigInt limbs divide __int128s through compiler-rt's __udivti3,
+    # which the MSVC target does not link; QuickJS's 32-bit limbs need none.
+    substituteInPlace native/vendor/quickjs/quickjs.h \
+      --replace-fail '#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX)' \
+        '#if defined(__SIZEOF_INT128__) && (INTPTR_MAX >= INT64_MAX) && !defined(_WIN32)'
+    # Show each finished frame instead of writing $RNX_HOST_FRAME (and so
+    # without getenv, which the UWP CRT leaves out).
+    substituteInPlace native/gpu/gpu-host.c \
+      --replace-fail 'const char* path = getenv("RNX_HOST_FRAME");' \
+        'void rnx_host_present(const float*); rnx_host_present(&framebuffer[0][0][0]); const char* path = 0;'
+  '';
+  nativeBuildInputs = [
+    xbox.pkgs.meson
+    xbox.pkgs.ninja
+    xbox.pkgsXbox.buildPackages.pkg-config
+  ];
+  buildInputs = [ xbox.pkgsXbox.SDL3 ];
+  postInstall = ''
+    mkdir -p $out/share/$pname
+    cp -r ${bundle}/. $out/share/$pname/
+  ''
+  + xbox.pkgs.lib.optionalString (autoplay != null) ''
+    echo '${autoplay}' > $out/share/$pname/autoplay.txt
+  '';
+  passthru = { inherit bundle upstream; };
+}

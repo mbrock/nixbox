@@ -1,0 +1,68 @@
+# React Native on Xbox
+
+[react-native-xbox-360](https://github.com/ThallesP/react-native-xbox-360)
+apps run here as Xbox UWP packages: React 19 in upstream's QuickJS runtime,
+Yoga layout, stb_truetype text, focus navigation driven by the controller,
+and upstream's software rasterizer, shown through SDL3.
+
+```sh
+./build react-native-kitchen-sink
+nix run .#deploy-react-native-kitchen-sink
+```
+
+Upstream has no overall license, so this directory holds no upstream code or
+generated assets. [upstream.nix](upstream.nix) fetches the pinned commit
+(e8a81d1c) and the three npm packages its bundle imports (react,
+react-reconciler, scheduler), at upstream's `bun.lock` hashes. `bun install`
+is skipped because that lockfile lacks the `xpo-display` workspace package.
+
+## How it is put together
+
+- [bundle.nix](bundle.nix) runs upstream's own `bundleApp` on an example
+  (`examples/kitchen-sink` by default) and decodes its PNGs to raw RGBA. The
+  result is the package's data: `index.bundle.js`, `images.txt` with the
+  decoded images, and upstream's fonts with their licenses.
+- [app.nix](app.nix) builds the native side with Meson from the upstream
+  checkout: the same sources as upstream's `tests/host/build-app-host.sh`,
+  plus this port's [host](host/host.c), which replaces the Xbox 360
+  `runtime/app.c`. Its few source changes are in `postPatch`:
+  - QuickJS uses 32-bit BigInt limbs, since 64-bit limbs need compiler-rt's
+    `__udivti3`, which the MSVC target does not link;
+  - the JS prelude is embedded with C23 `#embed` instead of `.incbin`;
+  - `gpu_end_frame` hands each finished frame to the host instead of writing
+    `$RNX_HOST_FRAME`, which also drops upstream's one `getenv`.
+- [compat/](compat) supplies what QuickJS expects from POSIX: `clock_gettime`,
+  `gettimeofday`, `sys/time.h`, and pthread mutexes and condition variables
+  over SRW locks.
+- The host runs upstream's `app-host` loop each frame: SDL gamepad to
+  upstream's XInput button bits (A presses, B is back, D-pad and left stick
+  move focus, right stick scrolls), apply UI commands, run the UI frame,
+  render if needed, dispatch events to JavaScript, tick its timers. The
+  1280x720 frame is converted to RGBA8 and stretched to the screen.
+  QuickJS's stdout (uncaught exceptions, `console.log`) goes to `rnx.log` in
+  the app's LocalState.
+
+## Performance
+
+The rasterizer shades every pixel of a redraw in floats. Kitchen Sink redraws
+every frame because of its spinning ActivityIndicator; a redraw took 74 ms on
+a 2.6 GHz Xeon at `-O3`, and 43 ms with `-ffast-math -march=znver2`, which
+Meson applies to that one file. The [Direct3D 12 backend](d3d12/README.md)
+implements the same `gpu.h` on the GPU.
+
+## Unattended input
+
+`app.nix` takes `autoplay`, a script in upstream's `app-host` format
+(`frame:button,...`, frames of 1/60 s since start, buttons `up down left
+right start back ls rs lb rb a b x y`). The package then presses those
+buttons on its own, for checks without a controller in hand.
+
+```sh
+nix build --impure --expr 'import ./ports/react-native/app.nix {
+  xbox = (builtins.getFlake (toString ./.)).lib.x86_64-linux;
+  autoplay = "60:a,100:a,140:a,200:down,260:down,320:a,600:a,660:right,720:down";
+}'
+```
+
+Not ported yet: networking (`fetch`, `WebSocket`), the Xpo hardware modules,
+sounds, and the on-screen keyboard (`TextInput` gets a placeholder string).
