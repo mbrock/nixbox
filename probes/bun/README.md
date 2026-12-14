@@ -203,11 +203,11 @@ ms; the last number in each cell is how many calls took over 16.67 ms.
 | Update, +pipe | 0.172 / 2.14 / 5.69; 0 | 0.172 / 2.06 / 15.9; 0 | 0.182 / 2.53 / 8.85; 0 |
 | Exit after `q` | code 0, 14.7 | code 0, 15.2 | code 0, 17.6 |
 
-Each of the 6192 calls was made in lockstep: the next command was sent only
+Each of the 6195 calls was made in lockstep: the next command was sent only
 after the previous result arrived, and nothing else was rendering. The pipe
-adds about 0.06 ms to the median call and 0.1–0.4 ms at the tail. Each phase
-has one sample per run, so init and evaluation are three samples each, and run
-1 includes the first JIT and file-cache warm-up after installation. Bun
+adds about 0.06 ms to the median call and 0.1–0.4 ms at the tail. Evaluation
+and init happen once per run, so each has only three samples, and run 1
+includes the first JIT and file-cache warm-up after installation. Bun
 evaluates the bundle with indirect `eval` rather than as a top-level program,
 and its JIT is on.
 
