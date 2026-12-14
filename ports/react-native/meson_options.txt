@@ -1,2 +1,3 @@
 option('renderer', type: 'combo', choices: ['d3d12', 'software'], value: 'd3d12',
   description: 'd3d12: ../d3d12 on the GPU; software: upstream gpu-host.c through an SDL texture')
+option('js_engine', type: 'combo', choices: ['quickjs', 'jsc'], value: 'quickjs')

@@ -3,19 +3,29 @@
 project('react-native-xbox', 'c', 'cpp',
   default_options: ['c_std=gnu11', 'cpp_std=c++20', 'warning_level=0'])
 
-quickjs_version = run_command('cat', 'native/vendor/quickjs/VERSION', check: true).stdout().strip()
 c_args = [
   '-w',
-  '-DCONFIG_VERSION="' + quickjs_version + '"',
   '-include', meson.current_source_dir() / 'nixbox/compat/uwp-compat.h',
 ]
+deps = [dependency('sdl3')]
+if get_option('js_engine') == 'jsc'
+  deps += dependency('javascriptcore')
+  engine_dir = 'nixbox/jsc'
+  engine = files('nixbox/jsc/adapter.cpp')
+else
+  engine_dir = 'native/vendor/quickjs'
+  quickjs_version = run_command('cat', engine_dir / 'VERSION', check: true).stdout().strip()
+  c_args += '-DCONFIG_VERSION="' + quickjs_version + '"'
+  engine = files(
+    'native/vendor/quickjs/quickjs.c',
+    'native/vendor/quickjs/libregexp.c',
+    'native/vendor/quickjs/libunicode.c',
+    'native/vendor/quickjs/cutils.c',
+    'native/vendor/quickjs/dtoa.c',
+  )
+endif
 
 sources = files(
-  'native/vendor/quickjs/quickjs.c',
-  'native/vendor/quickjs/libregexp.c',
-  'native/vendor/quickjs/libunicode.c',
-  'native/vendor/quickjs/cutils.c',
-  'native/vendor/quickjs/dtoa.c',
   'native/js/js-runtime.c',
   'native/vendor/yoga/Yoga.c',
   'native/vendor/yoga/YGEnums.c',
@@ -45,7 +55,7 @@ sources = files(
 
 includes = include_directories(
   'nixbox', 'nixbox/compat', 'nixbox/d3d12', 'native/gpu', 'native/ui', 'native/text',
-  'native/vendor/yoga', 'native/vendor/stb', 'native/js', 'native/vendor/quickjs')
+  'native/vendor/yoga', 'native/vendor/stb', 'native/js', engine_dir)
 
 if get_option('renderer') == 'd3d12'
   # gpu-d3d12.cpp implements all of gpu.h; its shader headers come from
@@ -67,13 +77,13 @@ endif
 subdir('nixbox/network')
 subdir('nixbox/xpo')
 
-executable(meson.project_name(), sources, network_sources, xpo_sources,
+executable(meson.project_name(), sources, engine, network_sources, xpo_sources,
   c_args: c_args,
   include_directories: includes,
   link_with: gpu,
   # A PDB (app.nix builds with -Ddebug=true) turns off identical code
   # folding unless asked for, which would move code relative to plain builds.
   link_args: link_args + network_link_args + xpo_link_args + ['-Wl,/OPT:ICF'],
-  dependencies: dependency('sdl3'),
+  dependencies: deps,
   win_subsystem: 'windows',
   install: true)

@@ -1,7 +1,7 @@
 # React Native on Xbox
 
 [react-native-xbox-360](https://github.com/ThallesP/react-native-xbox-360)
-apps run here as Xbox UWP packages: React 19 in upstream's QuickJS runtime,
+apps run here as Xbox UWP packages: React 19 in QuickJS or JavaScriptCore,
 Yoga layout, stb_truetype text, and focus navigation driven by the
 controller. The [Direct3D 12 backend](d3d12/README.md) draws it on SDL3's
 window; upstream's software rasterizer is the alternative renderer.
@@ -52,9 +52,27 @@ is skipped because that lockfile lacks the `xpo-display` workspace package.
   move focus, right stick scrolls), apply UI commands, run the UI frame,
   render if needed, dispatch events to JavaScript, tick its timers. The
   1280x720 frame is converted to RGBA8 and stretched to the screen.
-  QuickJS's stdout (uncaught exceptions, `console.log`) goes, unbuffered, to
+  The host's stdout (uncaught exceptions, `console.log`) goes, unbuffered, to
   `LocalState/nixbox/react-native/rnx.log`. Builds keep release code with a
   PDB in `result/symbols/` for reading console crash dumps.
+
+## JavaScript engines
+
+`mkReactNativeApp` links one engine. `runtime = "quickjs"` (the default)
+uses upstream's engine. `runtime = "jsc"` links [Bun's build of JavaScriptCore](../../probes/jsc/README.md)
+into the app and adds the `codeGeneration` capability. Both run the same
+source bundle. Neither starts a Bun process or provides Bun APIs.
+
+The [adapter](jsc/adapter.cpp) implements the subset of QuickJS's C API used
+by the UI, Xpo and networking. It keeps JS values alive across callbacks with
+`JSValueProtect`. [prepare-runtime.sh](jsc/prepare-runtime.sh) keeps upstream's
+timer and animation scheduler but lets JSC run promise jobs as calls return.
+JSC manages its own heap and stack instead of using the QuickJS limits.
+
+On Linux, `nix build .#checks.x86_64-linux.react-native-jsc-linux` exercises
+the bindings against WebKitGTK, renders Signal with scripted input, and checks
+focus on both T3 pairing fields with a stub device. The Xbox build uses the
+Windows static libraries and the real device modules.
 
 ## Renderers
 
@@ -91,6 +109,6 @@ nix build --impure --expr 'import ./ports/react-native/app.nix {
 - [Xpo](xpo/) provides app-private storage, device and display information,
   rumble and synthesized tones. Bundled sound files are unsupported.
 
-Bun runs the upstream bundler on the build machine. QuickJS runs the bundle
-on the console. The template uses the pinned React and upstream workspace
-packages; it does not install arbitrary npm dependencies from the app.
+Bun runs the upstream bundler on the build machine. The template uses the
+pinned React and upstream workspace packages. It does not install arbitrary
+npm dependencies from the app.

@@ -92,7 +92,8 @@
           supertux = import ./ports/supertux/game.nix xboxLib;
           react-native-kitchen-sink = xboxLib.mkReactNativeApp { };
           react-native = import ./templates/react-native/app.nix xboxLib;
-          t3code = import ./apps/t3code/app.nix xboxLib;
+          t3code = import ./apps/t3code/app.nix { xbox = xboxLib; };
+          t3code-jsc = import ./apps/t3code/app.nix { xbox = xboxLib; runtime = "jsc"; };
           t3Bench = import ./probes/t3-bench { xbox = xboxLib; inherit hermes; };
           t3-bench-workload = t3Bench.workload;
           t3Packages = lib.mapAttrs' (name: package: lib.nameValuePair "t3-bench-${name}" package) {
@@ -164,6 +165,7 @@
                 react-native
                 react-native-kitchen-sink
                 t3code
+                t3code-jsc
                 t3-bench-workload
                 d3d12caps
                 swapchain
@@ -215,6 +217,7 @@
             deploy-react-native = app.mkDeploy react-native;
             deploy-react-native-kitchen-sink = app.mkDeploy react-native-kitchen-sink;
             deploy-t3code = app.mkDeploy t3code;
+            deploy-t3code-jsc = app.mkDeploy t3code-jsc;
             deploy-d3d12caps = app.mkDeploy d3d12caps;
             deploy-swapchain = app.mkDeploy swapchain;
             deploy-nxt-network = app.mkDeploy nxt-network;
@@ -247,6 +250,7 @@
               react-native
               react-native-kitchen-sink
               t3code
+              t3code-jsc
               t3-bench-workload
               nxt-network
               nxt-websocket
@@ -271,6 +275,7 @@
             inherit hello sbcl-runtime sbcl-probe;
             hello-vcxproj = toolchain.hello;
             t3-bench-linux = t3Bench.linux-check;
+            react-native-jsc-linux = import ./ports/react-native/jsc/test { xbox = xboxLib; };
             ghostty-vt-native = pkgs.callPackage ./nix/check-ghostty-vt.nix {
               ghostty-vt = pkgs.callPackage ./nix/ghostty-vt.nix { };
               inherit llvmPackages;

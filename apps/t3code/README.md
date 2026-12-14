@@ -1,7 +1,7 @@
 # T3 Code on Xbox Series X/S
 
 This is [ThallesP/t3code-360](https://github.com/ThallesP/t3code-360/tree/30427063b9ba3a0222b451f2d164f659f5ea7202)
-running on nixbox's [QuickJS and Direct3D 12 host](../../ports/react-native/README.md).
+running on nixbox's [React Native and Direct3D 12 host](../../ports/react-native/README.md).
 The console displays projects and threads. Your computer runs T3 Code and the
 agents. Nix fetches the pinned app and icon at build time. No pairing details
 belong in the build.
@@ -9,6 +9,14 @@ belong in the build.
 ```sh
 nix build .#t3code
 UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy-t3code
+```
+
+To try embedded JavaScriptCore alongside QuickJS, install **T3 Code (JSC)**.
+It has a separate app identity and needs its own pairing code.
+
+```sh
+nix build .#t3code-jsc
+UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy-t3code-jsc
 ```
 
 The session persists across app launches. **Redeploying uninstalls the old
@@ -43,33 +51,31 @@ apply only to this app.
 
 ## Series X measurements
 
-On December 14, 2026, the QuickJS client paired over a private LAN, switched
+On December 14, 2026, both engines paired over a private LAN, switched
 threads, sent `hi` from the Device Portal keyboard, displayed the streamed
-reply and opened two panes. The server was a synthetic T3 protocol fixture
-with three threads, not a live agent. The test package used a separate identity,
-prefilled fixture fields, scripted controller input and the asynchronous audio
-startup from `845df30`, before the switch to XAudio2.
+reply and opened two panes. The synthetic server had three threads and sent
+updates every 70 ms. No live agent was involved. Both test packages used the
+same bundle with prefilled pairing fields, scripted input, D3D12 and XAudio2.
 
-Over 20 seconds the host recorded 1,194 loop iterations, averaging 59.7 Hz.
-The median interval was 16.68 ms, p95 16.75 ms and worst 49.98 ms. Four gaps
-exceeded 25 ms. These are loop intervals, not a count of displayed frames:
-the host waits for vblank even when the UI does not need a redraw.
+| One 20 s run per engine | Bundle eval | Loop rate | Busy p95 | Busy p99 | Busy >16.67 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| QuickJS | 40.8 ms | 59.8 Hz | 3.75 ms | 6.21 ms | 2 of 1,197 |
+| JavaScriptCore | 41.2 ms | 59.6 Hz | 1.50 ms | 4.82 ms | 3 of 1,193 |
 
-From applying UI commands through publishing the next batch, including
-rendering, event dispatch, networking callbacks and JavaScript, p95 was
-3.62 ms and p99 was 5.57 ms. Two iterations exceeded 16.67 ms: one spent
-19.06 ms in dispatch and callbacks during pairing, the other spent 33.13 ms
-in the native UI and rendering path. This excludes polling SDL and waiting
-for vblank. The [engine workload](../../probes/t3-bench/workload/README.md)
-tests a much larger inbox without rendering or network I/O.
+The [samples](results) give elapsed milliseconds, native UI and rendering
+time, then dispatch through command publication (including networking and
+JavaScript). Busy time sums the last two columns, excluding SDL polling and
+the vblank wait. The loop runs even without redraws, so its rate isn't FPS.
+JSC reduced p95 busy time but did not eliminate stalls. Both spent about
+50 ms in native rendering at 8.23 s, and JSC spent up to 26.48 ms in dispatch
+around pairing. These short runs don't establish a frame-rate advantage.
 
 ## Choosing a runtime
 
-QuickJS remains the app default. It runs the full UI and the native modules
-today. For a larger inbox, embedded JavaScriptCore with JIT is the strongest
-candidate to try next: it spent about a sixth as long on slow updates as
-QuickJS, without needing a child process. The host would need new bindings
-for UI, networking and Xpo before we could compare complete apps.
+QuickJS remains the default. The JSC package runs the same JavaScript bundle
+and native modules in one process. Its MSIX is 27.7 MiB versus 3.1 MiB for
+QuickJS. The benchmark below isolates the reducer from the rest of the app:
+JSC's advantage on large updates does not predict whole-frame speedups.
 
 These are milliseconds on Series X, pooling the [raw samples](../../probes/t3-bench/results)
 from three fresh engines per variant: 192 switches and 6,000 updates against

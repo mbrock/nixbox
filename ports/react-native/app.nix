@@ -1,5 +1,5 @@
-# A react-native-xbox-360 app on Xbox UWP, with upstream's
-# QuickJS runtime. `xbox` is nixbox.lib.<system>. `renderer` is "d3d12"
+# A react-native-xbox-360 app on Xbox UWP, with QuickJS or embedded JSC.
+# `xbox` is nixbox.lib.<system>. `renderer` is "d3d12"
 # (./d3d12, on the GPU) or "software" (upstream's rasterizer). `autoplay` is
 # an optional "frame:button,..." script pressed on start.
 {
@@ -11,9 +11,12 @@
   assets ? ../../nix/app/assets,
   capabilities ? [ "internetClient" ],
   renderer ? "d3d12",
+  runtime ? "quickjs",
   autoplay ? null,
 }:
 let
+  inherit (xbox.pkgs) lib;
+  jsc = runtime == "jsc";
   upstream = import ./upstream.nix xbox.pkgs;
   bundle = import ./bundle.nix {
     inherit (xbox) pkgs;
@@ -26,7 +29,8 @@ let
   };
 in
 xbox.mkXboxApp {
-  inherit pname displayName assets capabilities version;
+  inherit pname displayName assets version;
+  capabilities = lib.unique (capabilities ++ lib.optional jsc "codeGeneration");
   packageData = bundle;
   executable = "react-native-xbox.exe";
   inherit (upstream) src;
@@ -45,6 +49,12 @@ xbox.mkXboxApp {
     substituteInPlace native/js/js-runtime.c \
       --replace-fail 'extern const char js_prelude_source_end[];' 'extern const size_t js_prelude_source_length;' \
       --replace-fail 'js_prelude_source_end - js_prelude_source' 'js_prelude_source_length'
+  '' + (if jsc then ''
+    mkdir nixbox/jsc
+    cp ${./jsc/quickjs.h} nixbox/jsc/quickjs.h
+    cp ${./jsc/adapter.cpp} nixbox/jsc/adapter.cpp
+    bash ${./jsc/prepare-runtime.sh}
+  '' else ''
     # 64-bit BigInt limbs divide __int128s through compiler-rt's __udivti3,
     # which the MSVC target does not link; QuickJS's 32-bit limbs need none.
     substituteInPlace native/vendor/quickjs/quickjs.h \
@@ -55,6 +65,7 @@ xbox.mkXboxApp {
     # first global eval hit closure_type's `default: abort();`.
     substituteInPlace native/vendor/quickjs/quickjs.c \
       --replace-fail 'JSClosureTypeEnum closure_type : 3;' 'uint8_t closure_type : 3; /* JSClosureTypeEnum */'
+  '') + ''
     # Show each finished frame instead of writing $RNX_HOST_FRAME (and so
     # without getenv, which the UWP CRT leaves out).
     substituteInPlace native/gpu/gpu-host.c \
@@ -69,10 +80,11 @@ xbox.mkXboxApp {
   buildInputs = [
     xbox.pkgsXbox.SDL3
     d3d12.shaders
-  ];
+  ] ++ lib.optional jsc (import ../../probes/jsc/library.nix { inherit xbox; });
   # Release code with a PDB in result/symbols/, to read console crash dumps.
   mesonFlags = [
     "-Drenderer=${renderer}"
+    "-Djs_engine=${runtime}"
     "-Ddebug=true"
   ];
   dontStrip = true;

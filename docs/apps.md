@@ -54,6 +54,10 @@ to Git before building. See the [host](../ports/react-native/README.md) for
 supported modules and [T3 Code](../apps/t3code/app.nix) for a pinned app with
 custom logos and LAN access.
 
+QuickJS is the default. Set `runtime = "jsc";` in `mkReactNativeApp` to
+embed JavaScriptCore and request `codeGeneration` for its JIT. Use a distinct
+`pname` to install both builds without replacing the first app's saved data.
+
 ## SDL3
 
 ```sh

@@ -1,10 +1,11 @@
-xbox:
+{ xbox, runtime ? "quickjs" }:
 let
   src = import ./upstream.nix xbox.pkgs;
 in
 xbox.mkReactNativeApp {
-  pname = "t3code";
-  displayName = "T3 Code";
+  inherit runtime;
+  pname = if runtime == "jsc" then "t3code-jsc" else "t3code";
+  displayName = if runtime == "jsc" then "T3 Code (JSC)" else "T3 Code";
   capabilities = [
     "internetClient"
     "privateNetworkClientServer"
