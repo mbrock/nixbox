@@ -1,10 +1,12 @@
 # An upstream react-native-xbox-360 example on Xbox UWP, with upstream's
-# QuickJS runtime and software renderer. `xbox` is nixbox.lib.<system>.
-# `autoplay` is an optional "frame:button,..." script pressed on start.
+# QuickJS runtime. `xbox` is nixbox.lib.<system>. `renderer` is "d3d12"
+# (./d3d12, on the GPU) or "software" (upstream's rasterizer). `autoplay` is
+# an optional "frame:button,..." script pressed on start.
 {
   xbox,
   example ? "kitchen-sink",
   displayName ? "Kitchen Sink",
+  renderer ? "d3d12",
   autoplay ? null,
 }:
 let
@@ -12,6 +14,10 @@ let
   bundle = import ./bundle.nix {
     inherit (xbox) pkgs;
     inherit upstream example;
+  };
+  d3d12 = import ./d3d12 {
+    inherit xbox;
+    upstream = upstream.src;
   };
 in
 xbox.mkXboxApp {
@@ -25,9 +31,11 @@ xbox.mkXboxApp {
     mkdir nixbox
     cp -r ${./compat} nixbox/compat
     cp -r ${./host} nixbox/host
+    cp -r ${d3d12.src} nixbox/d3d12
     cp ${./js-prelude.c} nixbox/js-prelude.c
     cp ${./meson.build} meson.build
-    chmod -R u+w nixbox meson.build
+    cp ${./meson_options.txt} meson_options.txt
+    chmod -R u+w nixbox meson.build meson_options.txt
     substituteInPlace native/js/js-runtime.c \
       --replace-fail 'extern const char js_prelude_source_end[];' 'extern const size_t js_prelude_source_length;' \
       --replace-fail 'js_prelude_source_end - js_prelude_source' 'js_prelude_source_length'
@@ -47,7 +55,11 @@ xbox.mkXboxApp {
     xbox.pkgs.ninja
     xbox.pkgsXbox.buildPackages.pkg-config
   ];
-  buildInputs = [ xbox.pkgsXbox.SDL3 ];
+  buildInputs = [
+    xbox.pkgsXbox.SDL3
+    d3d12.shaders
+  ];
+  mesonFlags = [ "-Drenderer=${renderer}" ];
   postInstall = ''
     mkdir -p $out/share/$pname
     cp -r ${bundle}/. $out/share/$pname/

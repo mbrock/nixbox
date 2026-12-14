@@ -1,6 +1,7 @@
 // Runs an upstream react-native-xbox-360 app on Xbox UWP: upstream's QuickJS
-// runtime, Yoga layout, text, and UI, drawn by its software rasterizer
-// (gpu-host.c) and shown through an SDL streaming texture. Input comes from
+// runtime, Yoga layout, text, and UI. With RNX_D3D12, ../d3d12 draws it on
+// SDL's CoreWindow; otherwise upstream's software rasterizer (gpu-host.c)
+// does, shown through an SDL streaming texture. Input comes from
 // SDL's gamepad API, plus an optional autoplay.txt script in the package
 // ("frame:button,..." as in upstream's app-host), for unattended checks.
 #include <SDL3/SDL.h>
@@ -13,20 +14,25 @@
 #include "ui-binding.h"
 #include "ui-commands.h"
 #include "ui.h"
+#ifdef RNX_D3D12
+#include "gpu-d3d12.h"
+#endif
 
 #define STICK_DEAD_ZONE 0.24f
 #define TRIGGER_THRESHOLD 0.12f
 #define AUTOPLAY_HOLD_FRAMES 6
 
-static SDL_Renderer *renderer;
-static SDL_Texture *screen;
-static uint8_t pixels[GPU_HEIGHT][GPU_WIDTH][4];
 static const char *basePath;
 
 void ui_binding_log(const char *message, const char *stack) {
   printf("JS error: %s\n%s\n", message, stack);
   SDL_Log("JS error: %s", message);
 }
+
+#ifndef RNX_D3D12
+static SDL_Renderer *renderer;
+static SDL_Texture *screen;
+static uint8_t pixels[GPU_HEIGHT][GPU_WIDTH][4];
 
 // Called by the patched gpu_end_frame with upstream's float RGBA target.
 void rnx_host_present(const float *framebuffer) {
@@ -37,6 +43,7 @@ void rnx_host_present(const float *framebuffer) {
   }
   SDL_UpdateTexture(screen, NULL, pixels, GPU_WIDTH * 4);
 }
+#endif
 
 static void *read_file(const char *name, size_t *size) {
   char path[1024];
@@ -157,6 +164,17 @@ int rnx_main(void) {
     if (freopen(logPath, "w", stdout)) setvbuf(stdout, NULL, _IOLBF, 4096);
   }
 
+#ifdef RNX_D3D12
+  // SDL keeps the window, its events, and the gamepad; the backend owns the
+  // swap chain, so no SDL renderer may present to the same window.
+  SDL_Window *window = SDL_CreateWindow("React Native", 1920, 1080, SDL_WINDOW_FULLSCREEN);
+  void *coreWindow = window ? SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER, NULL) : NULL;
+  if (!coreWindow) {
+    printf("window: %s\n", SDL_GetError());
+    return 1;
+  }
+  gpu_d3d12_set_core_window(coreWindow);
+#else
   SDL_Window *window = NULL;
   if (!SDL_CreateWindowAndRenderer("React Native", 1920, 1080, SDL_WINDOW_FULLSCREEN, &window, &renderer)) {
     printf("window: %s\n", SDL_GetError());
@@ -165,6 +183,7 @@ int rnx_main(void) {
   SDL_SetRenderVSync(renderer, 1);
   screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, GPU_WIDTH, GPU_HEIGHT);
   SDL_SetTextureScaleMode(screen, SDL_SCALEMODE_LINEAR);
+#endif
 
   size_t size = 0;
   static const struct {
@@ -225,8 +244,17 @@ int rnx_main(void) {
     js_runtime_tick(runtime, js_runtime_now());
     ui_commands_publish();
 
+#ifdef RNX_D3D12
+    const char *error = gpu_d3d12_error();
+    if (error) {
+      printf("Direct3D 12 stopped: %s\n", error);
+      return 1;
+    }
+    gpu_wait_vblank();
+#else
     SDL_RenderClear(renderer);
     SDL_RenderTexture(renderer, screen, NULL, NULL);
     SDL_RenderPresent(renderer);
+#endif
   }
 }

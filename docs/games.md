@@ -120,6 +120,20 @@ credits. The package includes SuperTux's license and credits; this is a port,
 not a new game using those assets under a different name. Keep the pinned
 source and the local patches available when redistributing GPL binaries.
 
+## React Native Kitchen Sink
+
+[ports/react-native](../ports/react-native/README.md) runs
+react-native-xbox-360's Kitchen Sink example: React 19 in QuickJS, Yoga
+layout, and focus navigation driven by the controller. It draws with the
+[Direct3D 12 backend](../ports/react-native/d3d12/README.md), and upstream's
+software rasterizer is a build option. Upstream is fetched at a pinned commit
+and none of its code is committed.
+
+```sh
+./build react-native-kitchen-sink
+UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy-react-native-kitchen-sink
+```
+
 ## Next experiments
 
 SDL3 GPU is **not enabled for UWP** in the pinned SDL fork. Its desktop D3D12

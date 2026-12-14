@@ -2,8 +2,9 @@
 
 [react-native-xbox-360](https://github.com/ThallesP/react-native-xbox-360)
 apps run here as Xbox UWP packages: React 19 in upstream's QuickJS runtime,
-Yoga layout, stb_truetype text, focus navigation driven by the controller,
-and upstream's software rasterizer, shown through SDL3.
+Yoga layout, stb_truetype text, and focus navigation driven by the
+controller. The [Direct3D 12 backend](d3d12/README.md) draws it on SDL3's
+window; upstream's software rasterizer is the alternative renderer.
 
 ```sh
 ./build react-native-kitchen-sink
@@ -42,13 +43,16 @@ is skipped because that lockfile lacks the `xpo-display` workspace package.
   QuickJS's stdout (uncaught exceptions, `console.log`) goes to `rnx.log` in
   the app's LocalState.
 
-## Performance
+## Renderers
 
-The rasterizer shades every pixel of a redraw in floats. Kitchen Sink redraws
+Both backends implement all of upstream's `gpu.h`, so a package has one of
+them: `app.nix` takes `renderer`, and Meson the matching `-Drenderer`. A
+Direct3D 12 failure is written to `rnx.log`, and the app exits.
+
+The software rasterizer shades every pixel of a redraw in floats. Kitchen Sink redraws
 every frame because of its spinning ActivityIndicator; a redraw took 74 ms on
 a 2.6 GHz Xeon at `-O3`, and 43 ms with `-ffast-math -march=znver2`, which
-Meson applies to that one file. The [Direct3D 12 backend](d3d12/README.md)
-implements the same `gpu.h` on the GPU.
+Meson applies to that one file.
 
 ## Unattended input
 

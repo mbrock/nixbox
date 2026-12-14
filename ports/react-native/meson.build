@@ -43,20 +43,31 @@ sources = files(
 )
 
 includes = include_directories(
-  'nixbox/compat', 'native/gpu', 'native/ui', 'native/text',
+  'nixbox/compat', 'nixbox/d3d12', 'native/gpu', 'native/ui', 'native/text',
   'native/vendor/yoga', 'native/vendor/stb', 'native/js', 'native/vendor/quickjs')
 
-# The software rasterizer shades every pixel of each redraw in floats. Fast
-# math and the console's Zen 2 vector units halve its time (74 to 43 ms per
-# Kitchen Sink frame on a 2.6 GHz Xeon); the rest of the code keeps IEEE math.
-rasterizer = static_library('rasterizer', 'native/gpu/gpu-host.c',
-  c_args: c_args + ['-ffast-math', '-march=znver2'],
-  include_directories: includes)
+if get_option('renderer') == 'd3d12'
+  # gpu-d3d12.cpp implements all of gpu.h; its shader headers come from
+  # buildInputs. See ports/react-native/d3d12/README.md.
+  gpu = static_library('gpu', 'nixbox/d3d12/gpu-d3d12.cpp',
+    include_directories: includes)
+  c_args += '-DRNX_D3D12'
+  link_args = ['-ld3d12', '-ldxgi']
+else
+  # The software rasterizer shades every pixel of each redraw in floats. Fast
+  # math and the console's Zen 2 vector units halve its time (74 to 43 ms per
+  # Kitchen Sink frame on a 2.6 GHz Xeon); the rest keeps IEEE math.
+  gpu = static_library('gpu', 'native/gpu/gpu-host.c',
+    c_args: c_args + ['-ffast-math', '-march=znver2'],
+    include_directories: includes)
+  link_args = []
+endif
 
 executable(meson.project_name(), sources,
   c_args: c_args,
   include_directories: includes,
-  link_with: rasterizer,
+  link_with: gpu,
+  link_args: link_args,
   dependencies: dependency('sdl3'),
   win_subsystem: 'windows',
   install: true)
