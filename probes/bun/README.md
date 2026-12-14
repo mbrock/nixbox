@@ -174,6 +174,43 @@ three runs to agree. Under Wine a stand-in workload with the same API passed,
 and the checks failed as they should with a wrong expected value and with a
 call that throws.
 
+```sh
+nix build --impure -o build-output/bun-t3 --expr "import ./probes/t3-bench/bun {
+  xbox = (builtins.getFlake \"git+file://$PWD\").lib.x86_64-linux; bun = $bun_exe; }"
+nix run .#deploy -- build-output/bun-t3 --screenshot build-output/bun-t3.png
+```
+
+![The T3 report on the Xbox: three runs, every checksum matching](../../docs/assets/bun-t3.png)
+
+### Series X results (2026-12-14)
+
+The package with SHA256
+`39879cfd26a5c8bcb5f9643812e2cf098acdf2cee15f6387950a988e05e3d9ea` ran the
+workload from commit `5ce4d10`: 64 switches, 2000 updates, seed 132366558. It
+ended with `COMPLETE: 0 failed checks`. All three runs matched init
+791456795, switches 3467661775 and updates 2863425792. In this table, "Bun" is
+time inside Bun and "+pipe" includes the host's pipe round trip. Times are in
+ms; the last number in each cell is how many calls took over 16.67 ms.
+
+| Phase | Run 1 (first launch after install) | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| Time to ready | 84.6 | 39.9 | 39.7 |
+| Evaluation, Bun / +pipe | 91.3 / 95.4 | 63.8 / 66.6 | 62.8 / 66.2 |
+| Init, Bun / +pipe | 16.5 / 17.0 | 13.1 / 13.5 | 12.7 / 13.0 |
+| Switch, Bun: median / p95 / max; over | 0.269 / 1.01 / 2.79; 0 | 0.290 / 1.54 / 2.27; 0 | 0.301 / 0.787 / 2.93; 0 |
+| Switch, +pipe | 0.367 / 1.11 / 4.09; 0 | 0.413 / 1.77 / 2.64; 0 | 0.415 / 1.85 / 3.11; 0 |
+| Update, Bun: median / p95 / max; over | 0.116 / 2.00 / 5.54; 0 | 0.117 / 1.95 / 15.8; 0 | 0.120 / 2.41 / 8.59; 0 |
+| Update, +pipe | 0.172 / 2.14 / 5.69; 0 | 0.172 / 2.06 / 15.9; 0 | 0.182 / 2.53 / 8.85; 0 |
+| Exit after `q` | code 0, 14.7 | code 0, 15.2 | code 0, 17.6 |
+
+Each of the 6192 calls was made in lockstep: the next command was sent only
+after the previous result arrived, and nothing else was rendering. The pipe
+adds about 0.06 ms to the median call and 0.1–0.4 ms at the tail. Each phase
+has one sample per run, so init and evaluation are three samples each, and run
+1 includes the first JIT and file-cache warm-up after installation. Bun
+evaluates the bundle with indirect `eval` rather than as a top-level program,
+and its JIT is on.
+
 ## Limits and next steps
 
 These results establish a short `bun -e` run and a 3600-frame stdin/stdout
