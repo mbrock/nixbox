@@ -82,6 +82,7 @@
           xboxLib = app // {
             inherit pkgs pkgsXbox;
             inherit (xbox) mkPkgsXbox;
+            mkReactNativeApp = args: import ./ports/react-native/app.nix (args // { xbox = xboxLib; });
           };
           game = import ./templates/game/game.nix xboxLib;
           hello = import ./example/hello.nix xboxLib;
@@ -89,7 +90,10 @@
           ricochet = import ./games/ricochet/game.nix xboxLib;
           ricochet-native = import ./games/ricochet/native.nix pkgs;
           supertux = import ./ports/supertux/game.nix xboxLib;
-          react-native-kitchen-sink = import ./ports/react-native/app.nix { xbox = xboxLib; };
+          react-native-kitchen-sink = xboxLib.mkReactNativeApp { };
+          react-native = import ./templates/react-native/app.nix xboxLib;
+          t3code = import ./apps/t3code/app.nix xboxLib;
+          t3-bench-workload = import ./probes/t3-bench/workload pkgs;
           d3d12caps = import ./probes/d3d12-caps/probe.nix xboxLib;
           swapchain = import ./probes/swapchain/probe.nix xboxLib;
           nxt-network = import ./probes/nxt-network/probe.nix {
@@ -152,7 +156,10 @@
                 ricochet
                 ricochet-native
                 supertux
+                react-native
                 react-native-kitchen-sink
+                t3code
+                t3-bench-workload
                 d3d12caps
                 swapchain
                 nxt-network
@@ -200,7 +207,9 @@
             deploy-sdlgame = app.mkDeploy sdlgame;
             deploy-ricochet = app.mkDeploy ricochet;
             deploy-supertux = app.mkDeploy supertux;
+            deploy-react-native = app.mkDeploy react-native;
             deploy-react-native-kitchen-sink = app.mkDeploy react-native-kitchen-sink;
+            deploy-t3code = app.mkDeploy t3code;
             deploy-d3d12caps = app.mkDeploy d3d12caps;
             deploy-swapchain = app.mkDeploy swapchain;
             deploy-nxt-network = app.mkDeploy nxt-network;
@@ -229,7 +238,10 @@
               ricochet
               ricochet-native
               supertux
+              react-native
               react-native-kitchen-sink
+              t3code
+              t3-bench-workload
               nxt-network
               nxt-websocket
               nxt-chat
@@ -309,6 +321,10 @@
       templates.sdl = {
         path = ./templates/sdl;
         description = "An SDL3 game for Xbox, built with Meson";
+      };
+      templates.react-native = {
+        path = ./templates/react-native;
+        description = "A controller-driven React Native app for Xbox, with TypeScript and QuickJS";
       };
     };
 }

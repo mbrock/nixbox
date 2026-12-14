@@ -11,6 +11,9 @@
 
 #include "gpu.h"
 #include "js-runtime.h"
+#include "keyboard/keyboard.h"
+#include "network/network.h"
+#include "xpo/xpo.h"
 #include "ui-binding.h"
 #include "ui-commands.h"
 #include "ui.h"
@@ -126,14 +129,14 @@ static AutoplayStep autoplay[256];
 static int autoplayCount;
 
 static void autoplay_parse(const char *script) {
-  static const char *names[] = {"up", "down", "left", "right", "start", "back", "ls", "rs", "lb", "rb", "", "", "a", "b", "x", "y"};
+  static const char *names[] = {"up", "down", "left", "right", "start", "back", "ls", "rs", "lb", "rb", "", "", "a", "b", "x", "y", "lt", "rt"};
   const char *cursor = script;
   while (cursor && *cursor && autoplayCount < (int)SDL_arraysize(autoplay)) {
     int at = 0, consumed = 0;
     char name[32];
     if (sscanf(cursor, " %d:%31[^,\n ]%n", &at, name, &consumed) < 2) break;
     AutoplayStep step = {at, 0, -1};
-    for (uint32_t bit = 0; bit < 16; bit++) {
+    for (uint32_t bit = 0; bit < SDL_arraysize(names); bit++) {
       if (names[bit][0] && strcmp(names[bit], name) == 0) step.mask = 1u << bit;
     }
     autoplay[autoplayCount++] = step;
@@ -216,9 +219,15 @@ int rnx_main(void) {
   JsRuntime *runtime = js_runtime_create((JsRuntimeOptions){256u * 1024 * 1024, 1024u * 1024});
   JSContext *context = js_runtime_context(runtime);
   ui_binding_install(context);
+  rnx_xpo_install(context);
+  rnx_network_install(context);
   char *bundle = read_file("index.bundle.js", &size);
   double started = js_runtime_now();
-  if (!bundle || !js_runtime_eval(runtime, bundle, size, "index.bundle.js")) printf("bundle failed to evaluate\n");
+  if (!bundle || !js_runtime_eval(runtime, bundle, size, "index.bundle.js")) {
+    printf("bundle failed to evaluate\n");
+    return 1;
+  }
+  SDL_free(bundle);
   printf("bundle evaluated in %.1f ms (%zu bytes)\n", js_runtime_now() - started, size);
   js_runtime_tick(runtime, js_runtime_now());
   ui_commands_publish();
@@ -228,6 +237,7 @@ int rnx_main(void) {
   for (int frame = 0;; frame++) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+      if (keyboard_event(&event)) continue;
       if (event.type == SDL_EVENT_QUIT) return 0;
       if (event.type == SDL_EVENT_GAMEPAD_ADDED && !gamepad) gamepad = SDL_OpenGamepad(event.gdevice.which);
       if (event.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad && event.gdevice.which == SDL_GetGamepadID(gamepad)) {
@@ -236,13 +246,17 @@ int rnx_main(void) {
       }
     }
     UiGamepad state = {0};
-    if (gamepad) read_gamepad(gamepad, &state);
     double now = js_runtime_now();
-    state.buttons |= autoplay_buttons(now - loopStart, frame);
+    if (!keyboard_captures_gamepad()) {
+      if (gamepad) read_gamepad(gamepad, &state);
+      state.buttons |= autoplay_buttons(now - loopStart, frame);
+    }
     ui_commands_apply();
     ui_frame(now, &state);
     if (ui_needs_render()) ui_render();
     ui_binding_dispatch(context);
+    rnx_xpo_tick(gamepad);
+    rnx_network_tick(context);
     js_runtime_tick(runtime, js_runtime_now());
     ui_commands_publish();
 

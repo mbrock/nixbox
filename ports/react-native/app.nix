@@ -1,11 +1,15 @@
-# An upstream react-native-xbox-360 example on Xbox UWP, with upstream's
+# A react-native-xbox-360 app on Xbox UWP, with upstream's
 # QuickJS runtime. `xbox` is nixbox.lib.<system>. `renderer` is "d3d12"
 # (./d3d12, on the GPU) or "software" (upstream's rasterizer). `autoplay` is
 # an optional "frame:button,..." script pressed on start.
 {
   xbox,
-  example ? "kitchen-sink",
+  pname ? "react-native-kitchen-sink",
+  src ? "examples/kitchen-sink",
   displayName ? "Kitchen Sink",
+  version ? "0.1.0.0",
+  assets ? ../../nix/app/assets,
+  capabilities ? [ "internetClient" ],
   renderer ? "d3d12",
   autoplay ? null,
 }:
@@ -13,7 +17,8 @@ let
   upstream = import ./upstream.nix xbox.pkgs;
   bundle = import ./bundle.nix {
     inherit (xbox) pkgs;
-    inherit upstream example;
+    inherit upstream pname autoplay;
+    appSrc = src;
   };
   d3d12 = import ./d3d12 {
     inherit xbox;
@@ -21,16 +26,17 @@ let
   };
 in
 xbox.mkXboxApp {
-  pname = "react-native-${example}";
-  # MSIX needs a numeric version; the upstream commit is pinned in upstream.nix.
-  version = "0.1.0.0";
-  inherit displayName;
+  inherit pname displayName assets capabilities version;
+  packageData = bundle;
   executable = "react-native-xbox.exe";
   inherit (upstream) src;
   postPatch = ''
     mkdir nixbox
     cp -r ${./compat} nixbox/compat
     cp -r ${./host} nixbox/host
+    cp -r ${./keyboard} nixbox/keyboard
+    cp -r ${./network} nixbox/network
+    cp -r ${./xpo} nixbox/xpo
     cp -r ${d3d12.src} nixbox/d3d12
     cp ${./js-prelude.c} nixbox/js-prelude.c
     cp ${./meson.build} meson.build
@@ -70,12 +76,5 @@ xbox.mkXboxApp {
     "-Ddebug=true"
   ];
   dontStrip = true;
-  postInstall = ''
-    mkdir -p $out/share/$pname
-    cp -r ${bundle}/. $out/share/$pname/
-  ''
-  + xbox.pkgs.lib.optionalString (autoplay != null) ''
-    echo '${autoplay}' > $out/share/$pname/autoplay.txt
-  '';
   passthru = { inherit bundle upstream; };
 }

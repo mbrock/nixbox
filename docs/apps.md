@@ -35,6 +35,25 @@ the template's flake provides both. Everything here works the same on an Apple
 silicon Mac except `idl`, which runs `midlrt` under Wine and so needs Linux. In this repository, `nix build .#game`
 builds the template and `nix run .#deploy-game` deploys it.
 
+## React Native
+
+```sh
+nix flake new -t github:mbrock/nixbox#react-native signal
+cd signal
+git init && git add .
+nix build .#bundle      # just JavaScript, fonts and images
+nix build               # result/signal.msix
+UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy
+```
+
+Edit `app/index.tsx` and rebuild. Signal uses left/right and A to select a
+waveform. The [template](../templates/react-native/app.nix) calls
+`xbox.mkReactNativeApp` with a source directory containing `app.json` and its
+entry point. Nix reuses the native executable across TSX edits. Add new files
+to Git before building. See the [host](../ports/react-native/README.md) for
+supported modules and [T3 Code](../apps/t3code/app.nix) for a pinned app with
+custom logos and LAN access.
+
 ## SDL3
 
 ```sh
@@ -125,6 +144,7 @@ Takes any `mkDerivation` arguments, plus:
 | `capabilities` | `[ "internetClient" ]` | Manifest capabilities |
 | `backgroundColor` | `#000000` | Tile and splash colour |
 | `assets` | placeholder logos | Directory with the four logo PNGs |
+| `packageData` | none | Directory copied into the package root without rebuilding the executable |
 | `manifest` | generated | Your own `AppxManifest.xml` instead |
 | `idl` | none | `.idl` declaring a XAML `Application` runtimeclass |
 | `entryPoint` | `App` | Manifest entry point, e.g. `hello.App` with `idl` |

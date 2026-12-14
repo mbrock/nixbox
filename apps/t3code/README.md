@@ -1,0 +1,38 @@
+# T3 Code on Xbox Series X/S
+
+This is [ThallesP/t3code-360](https://github.com/ThallesP/t3code-360/tree/30427063b9ba3a0222b451f2d164f659f5ea7202)
+running on nixbox's [QuickJS and Direct3D 12 host](../../ports/react-native/README.md).
+The console displays projects and threads. Your computer runs T3 Code and the
+agents. Nix fetches the pinned app and icon at build time. No pairing details
+belong in the build.
+
+```sh
+nix build .#t3code
+UWP_DEVICE_URL=https://your-xbox.example nix run .#deploy-t3code
+```
+
+## Pair with your computer
+
+Use a T3 server reachable from the console. Prefer HTTPS with a trusted
+certificate. A bare address uses HTTP, which sends the code, session and
+messages in clear text. Use it only on a trusted private LAN.
+
+If you want to enable LAN access, run `t3 up --lan` on your computer. This
+restarts the server and makes its port reachable by other devices on the LAN.
+Then create a short-lived pairing code on that computer:
+
+```sh
+t3 pair --label "Xbox Series" --scope orchestration:read --scope orchestration:operate
+```
+
+Enter the server address and code on the Xbox and select **Connect**. Use the
+computer's LAN address, not `localhost`. The app saves the session on the
+console. Anyone using the paired app can operate threads, including responding
+to approvals. Revoke the connection in T3 Code when you stop using it.
+
+## Controls
+
+Use the D-pad to move focus and A to select or edit. Menu focuses the composer.
+LB/RB switch threads, LT/RT change the number of panes, and the right stick
+scrolls. X starts a thread and Y toggles the Git panel. Screen size adjustments
+apply only to this app.

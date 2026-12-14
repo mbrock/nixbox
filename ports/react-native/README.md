@@ -6,6 +6,9 @@ Yoga layout, stb_truetype text, and focus navigation driven by the
 controller. The [Direct3D 12 backend](d3d12/README.md) draws it on SDL3's
 window; upstream's software rasterizer is the alternative renderer.
 
+Start with the [Signal template](../../docs/apps.md#react-native), try the
+[T3 Code client](../../apps/t3code/README.md), or run upstream's Kitchen Sink:
+
 ```sh
 ./build react-native-kitchen-sink
 nix run .#deploy-react-native-kitchen-sink
@@ -68,7 +71,7 @@ Meson applies to that one file.
 
 `app.nix` takes `autoplay`, a script in upstream's `app-host` format
 (`frame:button,...`, frames of 1/60 s since start, buttons `up down left
-right start back ls rs lb rb a b x y`). The package then presses those
+right start back ls rs lb rb a b x y lt rt`). The package then presses those
 buttons on its own, for checks without a controller in hand.
 
 ```sh
@@ -78,5 +81,16 @@ nix build --impure --expr 'import ./ports/react-native/app.nix {
 }'
 ```
 
-Not ported yet: networking (`fetch`, `WebSocket`), the Xpo hardware modules,
-sounds, and the on-screen keyboard (`TextInput` gets a placeholder string).
+## Native modules
+
+- [TextInput](keyboard/) edits live. A opens the on-screen keyboard. Closing
+  it leaves a multiline draft unsent. Enter submits and Shift+Enter adds a line.
+- [Networking](network/) uses WinHTTP for fetch and WebSocket. Apps that
+  contact a LAN server should request `privateNetworkClientServer` alongside
+  `internetClient`.
+- [Xpo](xpo/) provides app-private storage, device and display information,
+  rumble and synthesized tones. Bundled sound files are unsupported.
+
+Bun runs the upstream bundler on the build machine. QuickJS runs the bundle
+on the console. The template uses the pinned React and upstream workspace
+packages; it does not install arbitrary npm dependencies from the app.

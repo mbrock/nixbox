@@ -184,6 +184,7 @@ let
       backgroundColor ? "#000000",
       capabilities ? [ "internetClient" ],
       assets ? ./assets,
+      packageData ? null,
       manifest ? null,
       idl ? null,
       entryPoint ? "App",
@@ -219,6 +220,7 @@ let
           "backgroundColor"
           "capabilities"
           "assets"
+          "packageData"
           "manifest"
           "idl"
           "entryPoint"
@@ -252,7 +254,7 @@ let
         XBOX_ASSETS = assets;
         XBOX_AUDIT = "${inputs.uwp-crossbuild}/scripts/pe-import-audit.sh";
         XBOX_WINMD = lib.optionalString (projection != null) "${projection}/lib";
-      };
+      } // lib.optionalAttrs (packageData != null) { XBOX_PACKAGE_DATA = packageData; };
       exports = lib.concatStrings (lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}\n") packageEnv);
 
       # xbox-package [PREFIX] [OUT]: the Nix build's packaging, for a local

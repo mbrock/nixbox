@@ -32,7 +32,8 @@ sources = files(
   'native/ui/images.c',
   'native/ui/focus.c',
   'native/ui/ui.c',
-  'native/ui/keyboard-host.c',
+  'nixbox/keyboard/keyboard.c',
+  'nixbox/keyboard/keyboard-uwp.cpp',
   'native/ui/ui-binding.c',
   'native/ui/ui-commands.c',
   'native/ui/ui-lock-host.c',
@@ -43,7 +44,7 @@ sources = files(
 )
 
 includes = include_directories(
-  'nixbox/compat', 'nixbox/d3d12', 'native/gpu', 'native/ui', 'native/text',
+  'nixbox', 'nixbox/compat', 'nixbox/d3d12', 'native/gpu', 'native/ui', 'native/text',
   'native/vendor/yoga', 'native/vendor/stb', 'native/js', 'native/vendor/quickjs')
 
 if get_option('renderer') == 'd3d12'
@@ -63,13 +64,16 @@ else
   link_args = []
 endif
 
-executable(meson.project_name(), sources,
+subdir('nixbox/network')
+subdir('nixbox/xpo')
+
+executable(meson.project_name(), sources, network_sources, xpo_sources,
   c_args: c_args,
   include_directories: includes,
   link_with: gpu,
   # A PDB (app.nix builds with -Ddebug=true) turns off identical code
   # folding unless asked for, which would move code relative to plain builds.
-  link_args: link_args + ['-Wl,/OPT:ICF'],
+  link_args: link_args + network_link_args + xpo_link_args + ['-Wl,/OPT:ICF'],
   dependencies: dependency('sdl3'),
   win_subsystem: 'windows',
   install: true)

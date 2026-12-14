@@ -29,6 +29,10 @@ cp -r "$prefix/bin/." "$layout/"
 if [[ -d "$prefix/share/$XBOX_PNAME" ]]; then
   cp -r "$prefix/share/$XBOX_PNAME/." "$layout/"
 fi
+# A separately built bundle can change without recompiling the executable.
+if [[ -n "${XBOX_PACKAGE_DATA:-}" ]]; then
+  cp -r "$XBOX_PACKAGE_DATA/." "$layout/"
+fi
 # Debug symbols stay out of the package, beside it for crash dumps.
 find "$layout" -name '*.pdb' -exec mv -t "$out/symbols" {} +
 rmdir --ignore-fail-on-non-empty "$out/symbols"
