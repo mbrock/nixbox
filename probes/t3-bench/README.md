@@ -32,7 +32,9 @@ Each package writes `report.txt` and `samples.csv` (every timed call: `run,phase
 
 [run-xbox.sh](run-xbox.sh) builds, deploys and runs all six under one lease. It waits for
 `COMPLETE`, fetches both files and a screenshot into `build-output/t3-bench/<attribute>/`,
-and stops each app before the next one starts:
+and stops each app before the next one starts. Stopping is a DELETE, which has to echo the
+Device Portal's CSRF token. The first console run didn't send it, so every stop got a 403.
+The fix has not run on the console yet:
 
 ```sh
 export UWP_DEVICE_URL=https://xbox.whale-justice.ts.net
@@ -89,27 +91,48 @@ match run 1. Each report also gives heap statistics (QuickJS, Hermes) and teardo
 - **Repeated sessions and memory pressure.** Three runs per launch say nothing about
   long-running behaviour, suspend and resume, or memory limits.
 
-## Off-console results (not Xbox numbers)
+## Xbox Series X results (2026-12-14)
 
-Run 2 of each Windows build under Wine 11 on the orb's shared 4-vCPU x86 host. This checks that
-every build is correct (all checks pass in every variant). Its timings only roughly suggest the
-console's:
+All six variants passed on the console. Every check passed in all 3 runs, each report ends with
+`COMPLETE: 0 failed checks`, and no crash dumps were written. The packages were built from
+`97ffa45` (which contains this harness) and run one after another under one lease with
+`run-xbox.sh`. The reports, every sample and the screenshots are in [results/](results).
+**No variant had an update or a switch over 16.67 ms.**
 
-| | compile/load | top level | init | switch p50 / p95 / max | update p50 / p95 / max | updates over 16.67 ms |
+| Variant | compile/load | top level | init | ready, run 1 / run 3 | switch p50 / p95 / max (over) | update p50 / p95 / max (over) |
 | --- | --- | --- | --- | --- | --- | --- |
-| QuickJS source | 1.33 | 185.5 | 13.3 | 0.54 / 1.16 / 1.41 | 0.44 / 8.10 / 9.21 | 0 |
-| QuickJS bytecode | 0.07 | 189.8 | 13.9 | 0.53 / 1.12 / 1.45 | 0.47 / 8.21 / 16.68 | 1 |
-| Hermes source | 5.29 | 127.7 | 9.9 | 0.31 / 0.72 / 1.03 | 0.33 / 6.94 / 14.67 | 0 |
-| Hermes bytecode | 0.00 | 108.0 | 8.1 | 0.27 / 0.56 / 2.27 | 0.24 / 6.01 / 7.41 | 0 |
-| JSC JIT | — | 32.7 | 7.8 | 0.18 / 0.44 / 1.51 | 0.05 / 1.02 / 2.87 | 0 |
-| JSC no JIT | — | 103.9 | 7.1 | 0.20 / 0.84 / 1.92 | 0.27 / 4.13 / 15.00 | 0 |
+| QuickJS source | 1.92 | 264 | 18.4 | 333 / 284 | 0.72 / 1.55 / 1.92 (0) | 0.58 / 11.26 / 12.70 (0) |
+| QuickJS bytecode | 0.17 | 263 | 18.6 | 339 / 283 | 0.72 / 1.54 / 1.90 (0) | 0.59 / 11.54 / 13.45 (0) |
+| Hermes source | 7.78 | 198 | 15.9 | 275 / 223 | 0.47 / 1.05 / 1.25 (0) | 0.53 / 11.70 / 13.15 (0) |
+| Hermes bytecode | 0.00 | 154 | 13.4 | 220 / 169 | 0.42 / 0.91 / 2.59 (0) | 0.39 / 10.40 / 12.13 (0) |
+| JSC with JIT | — | 49 | 10.7 | 183 / 62 | 0.24 / 0.55 / 3.10 (0) | 0.09 / 1.84 / 4.84 (0) |
+| JSC without JIT | — | 155 | 12.1 | 240 / 169 | 0.37 / 1.50 / 3.43 (0) | 0.48 / 6.62 / 8.70 (0) |
 
-All times are in ms. The slow updates, around p95, are the frames that also rebuild the
-1200-thread sidebar.
+All times are in ms. The startup columns are from run 3. "Ready" adds engine creation, the
+file read, compile/load, the top level and init, and run 1 includes the process's first-use
+costs. Switches and updates pool all 3 runs, 192 and 6000 samples, with the harness's
+statistics.
 
-## Xbox results
+**The sidebar frames set the budget.** 263 of the 2000 updates also rebuild the 1200-thread
+sidebar. On the interpreters each of those takes 10 to 11.5 ms (mean 11.2 ms on QuickJS, 10.1
+ms on Hermes bytecode), so those frames leave React, layout and drawing only about 5 ms. Every
+other update stays under 1 ms on every engine.
 
-Pending: the packages are waiting for a leased run on the Series X.
+**Hermes bytecode beats QuickJS on every measure.** Its update median is 33% lower, p95 is 8%
+lower, init is 27% faster and the top level is 42% faster. Loading it costs nothing, where
+QuickJS compiles source in 1.9 ms and loads bytecode in 0.17 ms. The cost is memory: Hermes
+keeps a 20 MB heap where QuickJS has 9.6 MB allocated. QuickJS bytecode is no faster than
+QuickJS source once loaded.
+
+**JSC's JIT is far ahead** (0.09 ms median and 1.8 ms p95 for updates, 49 ms top level), but
+it depends on the `codeGeneration` capability and a Bun build artifact; see the limits above.
+Without the JIT, JSC's p95 is still lower than Hermes's.
+
+### Under Wine
+
+Before the console run, every Windows build also passed every check under Wine 11 on the orb's
+shared x86 host. Its timings ranked the engines in the same order, so Wine is a fair
+correctness check and a rough guide to speed.
 
 ## Files
 

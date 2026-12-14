@@ -14,7 +14,10 @@ variants=("$@")
 [[ $# -gt 0 ]] || variants=(quickjs quickjs-bytecode hermes hermes-bytecode jsc jsc-nojit)
 auth=()
 [[ -n "${UWP_DEVICE_USER:-}" ]] && auth=(-u "$UWP_DEVICE_USER:${OPENAPPX_DEVICE_PASSWORD:-}")
-portal() { curl -fsS "${auth[@]}" -H "X-Xbox-Lease: $XBOX_LEASE" "$@"; }
+# The Device Portal wants non-GET requests to echo its CSRF-Token cookie.
+jar=$(mktemp)
+trap 'rm -f "$jar"' EXIT
+portal() { curl -fsS -b "$jar" -c "$jar" "${auth[@]}" -H "X-Xbox-Lease: $XBOX_LEASE" "$@"; }
 
 for v in "${variants[@]}"; do
   out=build-output/t3-bench/$v
@@ -38,7 +41,7 @@ print(next(p["PackageFullName"] for p in json.load(sys.stdin)["InstalledPackages
   file samples.csv >"$out/samples.csv" || true
   portal "$UWP_DEVICE_URL/ext/screenshot?hdr=false" >"$out/screen.png" || true
   # Stop it, so it does not keep drawing while the next engine is measured.
-  portal -X DELETE "$UWP_DEVICE_URL/api/taskmanager/app?package=$(printf %s "$name" | base64 -w0)" || true
+  portal -X DELETE -H "X-CSRF-Token: $(awk '$6 == "CSRF-Token" { print $7 }' "$jar")" "$UWP_DEVICE_URL/api/taskmanager/app?package=$(printf %s "$name" | base64 -w0)" || true
   echo "== $v ($name)"
   cat "$out/report.txt"
   grep -q '^COMPLETE: 0 failed' "$out/report.txt" || echo "!! $v did not complete cleanly"
