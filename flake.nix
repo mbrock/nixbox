@@ -111,6 +111,11 @@
             xbox = xboxLib;
             codeGeneration = false;
           };
+          hermes = import ./probes/hermes/hermes.nix { inherit pkgs pkgsXbox; };
+          hermes-probe = import ./probes/hermes/probe.nix {
+            xbox = xboxLib;
+            inherit hermes;
+          };
           sbcl-runtime = import ./nix/experiments/sbcl-cross.nix { inherit pkgs pkgsXbox; };
           sbcl-probe = import ./probes/sbcl/probe.nix {
             xbox = xboxLib;
@@ -150,7 +155,10 @@
                 ghostty-vt-probe
                 sbcl-platform-probe
                 sbcl-platform-control
+                hermes-probe
                 ;
+              hermes-compilers = hermes.host;
+              hermes-xbox = hermes.vm;
               zlib-xbox = pkgsXbox.zlib;
               hello-xbox = pkgsXbox.hello;
               luau-xbox = pkgsXbox.luau;
@@ -192,6 +200,7 @@
             deploy-ghostty-vt-probe = app.mkDeploy ghostty-vt-probe;
             deploy-sbcl-platform-probe = app.mkDeploy sbcl-platform-probe;
             deploy-sbcl-platform-control = app.mkDeploy sbcl-platform-control;
+            deploy-hermes-probe = app.mkDeploy hermes-probe;
           }
           // withWine {
             deploy-hello = app.mkDeploy hello;
@@ -248,6 +257,7 @@
             ssh-probe = ssh-probe.devShell;
             ghostty-vt-probe = ghostty-vt-probe.devShell;
             sbcl-platform-probe = sbcl-platform-probe.devShell;
+            hermes-probe = hermes-probe.devShell;
           }
           // withWine {
             hello = hello.devShell;
