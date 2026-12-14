@@ -15,6 +15,18 @@ namespace WTF {
 void setDataFile(const char *);
 }
 namespace JSC {
+class JSGlobalObject;
+// Bun's WebKit drops the API lock from JSGlobalContextRelease, since Bun holds
+// it all the time. Releasing the last context inside a holder destroys the VM
+// under the lock, with heap access, as upstream JSC does (see the README).
+class JSLockHolder {
+public:
+    explicit JSLockHolder(JSGlobalObject *);
+    ~JSLockHolder();
+
+private:
+    void *m_vm; // RefPtr<VM>
+};
 class ExecutableAllocator {
 public:
     static ExecutableAllocator &singleton();
@@ -94,11 +106,12 @@ JSValueRef nativeAdd(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, co
     return JSValueMakeNumber(ctx, JSValueToNumber(ctx, argv[0], nullptr) + JSValueToNumber(ctx, argv[1], nullptr));
 }
 
-long finalized;
+long finalized, finalizedAtTeardown;
 bool keptFinalized;
 void finalize(JSObjectRef object)
 {
     if (JSObjectGetPrivate(object) == reinterpret_cast<void *>(2)) ++finalized;
+    if (JSObjectGetPrivate(object) == reinterpret_cast<void *>(3)) ++finalizedAtTeardown;
     if (JSObjectGetPrivate(object) == reinterpret_cast<void *>(1)) keptFinalized = true;
 }
 
@@ -194,7 +207,6 @@ extern "C" int jsc_probe(FILE *report, const char *compileLog)
     check(JSObjectGetPrivate(kept) == reinterpret_cast<void *>(1), "protected object still usable");
     check(survivors == 1249975000.0 && number(ctx, "live[49999].s === 'x49999' ? 1 : 0") == 1,
         "50000 reachable objects intact after collections");
-    JSValueUnprotect(ctx, kept);
 
     line("-- JIT evidence");
     auto &allocator = JSC::ExecutableAllocator::singleton();
@@ -221,12 +233,17 @@ extern "C" int jsc_probe(FILE *report, const char *compileLog)
     else
         line("INFO no-JIT control: allocator %s, %zu bytes", allocator.isValid() ? "valid" : "invalid", after);
 
-    line("COMPLETE: %d failed checks", failures);
-    // Observation, not a check: under Wine, destroying the VM trips a heap
-    // access assertion in Heap::shutDown. A missing OK line means the same here.
-    line("teardown: JSGlobalContextRelease ...");
-    JSGlobalContextRelease(ctx);
+    line("-- teardown");
+    JSValueUnprotect(ctx, kept);
+    {
+        JSC::JSLockHolder lock{reinterpret_cast<JSC::JSGlobalObject *>(ctx)};
+        JSGlobalContextRelease(ctx);
+    }
     JSClassRelease(tokenClass);
-    line("teardown: OK");
+    // Destroying the VM finalizes every object that is still allocated.
+    check(keptFinalized && finalizedAtTeardown == 20000,
+        "context released; VM destruction finalized " + std::to_string(finalizedAtTeardown)
+            + " of 20000 remaining objects and the formerly protected one");
+    line("COMPLETE: %d failed checks", failures);
     return failures;
 }

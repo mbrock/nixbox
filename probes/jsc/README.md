@@ -41,8 +41,10 @@ The app writes `jsc.txt` and `compile.txt` below
   `reportBaseline/DFG/FTLCompileTimes`) written to `compile.txt`. The screen
   shows how many Baseline, DFG and FTL lines that log has.
 
-After `COMPLETE`, the app destroys the context and prints `teardown: OK`.
-That step is an observation, not a check: see the limits below.
+- **Teardown**: releasing the context must destroy the VM cleanly and
+  finalize the 20,000 objects still allocated plus the formerly protected one.
+  `COMPLETE` is written only after this check, so a crash in teardown leaves
+  no `COMPLETE` line.
 
 ## What the embedder supplies
 
@@ -56,6 +58,16 @@ code. This probe replaces those parts:
 | `Bun__` hooks: removed features, SHA-1 for Wasm streaming | No trimmed features; a small SHA-1 | `shims.cpp` |
 | Ahead-of-time builtin tables from its code generator | Zero-filled tables, since nothing compiled ahead of time runs | `aot-tables.cpp` |
 | `bun_icu_maybe_decompress`, for zstd-compressed ICU items | zstd's decoder with the archive's own dictionary | `icu.cpp` |
+| The API lock, held for the VM's whole life | A `JSLockHolder` around the final `JSGlobalContextRelease` | `probe.cpp` |
+
+Bun's fork removes the `JSLockHolder` from `JSGlobalContextRelease` and
+some other C API entry points, because Bun never releases the lock. Without
+the lock the mutator has no heap access, and destroying the VM aborts on the
+`hasAccessBit` release assertion in `Heap::setMutatorWaiting`, reached from
+`Heap::shutDown`. `~JSLockHolder` drops its VM reference before unlocking, so
+releasing the last context inside a holder destroys the VM under the lock, as
+upstream JSC does. The probe calls the exported holder constructor and
+destructor directly.
 
 Without the ICU hook, number and date formatting throw and display names fall
 back to codes. Imports also need care. `RtlAddGrowableFunctionTable`, which
@@ -70,21 +82,36 @@ needed.**
 
 ## Status
 
-Under Wine 11.0 with a console host, every check passes in both variants. The
-JIT variant compiled 7 functions with Baseline, 8 with DFG and 2 with FTL;
-`hot(30000000)` took 149 ms with the JIT and 445 ms without it. Wine accepts
-memory protections the console may refuse, so this validates the link, the
-shims and the checks, not Xbox behavior.
+Under Wine 11.0 with a console host, every check passes in both variants,
+including clean teardown. Wine accepts memory protections the console may
+refuse, so it validates the link, the shims and the checks, not Xbox behavior.
 
-Xbox results: not yet run.
+On the Xbox Series X in Developer Mode (2026-12-14, commit `0f0c357`, both
+packages deployed under one lease from swa), **both variants reported every
+check before teardown as passed**:
+
+| | JIT | `JSC_useJIT=false` |
+| --- | --- | --- |
+| Evaluation, Intl, callbacks, GC | All passed; 20,000 of 20,000 finalized | All passed |
+| Executable allocator | Valid; 57,440 → 61,952 bytes allocated | Invalid, 0 bytes |
+| Compile reports | 8 Baseline, 10 DFG, 4 FTL (3 for OSR entry) | None |
+| `hot(30000000)` | 120.5 ms | 381.0 ms |
+
+So **all three JIT tiers run on the console**, through the desktop RWX
+`VirtualAlloc` path with the `codeGeneration` capability, and run this loop
+about three times as fast as the interpreter. That build then released its
+context without the lock and aborted, as it did under Wine. The process exited
+within seconds, so the deploy screenshots show Dev Home, and no crash dump was
+collected. The lock fix above, which also makes teardown a required check, has
+passed under Wine; its console rerun is pending.
 
 ## Limits
 
-- JSC's debugging full collection (`JSSynchronousGarbageCollectForDebugging`)
-  and context teardown (`JSGlobalContextRelease`) abort under Wine on release
-  assertions in `Heap::collect` and `Heap::shutDown`. Collections driven by
-  allocation work. Which embedder assumption these assertions check is not yet
-  established.
+- Other C API entry points in Bun's fork may also skip the lock. The probe
+  takes it only for teardown. JSC's debugging full collection
+  (`JSSynchronousGarbageCollectForDebugging`) still aborts under Wine on an
+  atom-table assertion in `Heap::collect`, even from inside a callback, so the
+  probe relies on collections driven by allocation instead.
 - The allocator shim neither returns memory to the system nor reports usage
   the way Bun's does. This is a functional probe, not a memory or performance
   measurement.
