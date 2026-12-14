@@ -36,3 +36,25 @@ Use the D-pad to move focus and A to select or edit. Menu focuses the composer.
 LB/RB switch threads, LT/RT change the number of panes, and the right stick
 scrolls. X starts a thread and Y toggles the Git panel. Screen size adjustments
 apply only to this app.
+
+## Series X measurements
+
+On December 14, 2026, the QuickJS client paired over a private LAN, switched
+threads, sent `hi` from the Device Portal keyboard, displayed the streamed
+reply and opened two panes. The server was a synthetic T3 protocol fixture
+with three threads, not a live agent. The test package used a separate identity,
+prefilled fixture fields, scripted controller input and the asynchronous audio
+startup from `845df30`, before the switch to XAudio2.
+
+Over 20 seconds the host recorded 1,194 loop iterations, averaging 59.7 Hz.
+The median interval was 16.68 ms, p95 16.75 ms and worst 49.98 ms. Four gaps
+exceeded 25 ms. These are loop intervals, not a count of displayed frames:
+the host waits for vblank even when the UI does not need a redraw.
+
+From applying UI commands through publishing the next batch, including
+rendering, event dispatch, networking callbacks and JavaScript, p95 was
+3.62 ms and p99 was 5.57 ms. Two iterations exceeded 16.67 ms: one spent
+19.06 ms in dispatch and callbacks during pairing, the other spent 33.13 ms
+in the native UI and rendering path. This excludes polling SDL and waiting
+for vblank. The [engine workload](../../probes/t3-bench/workload/README.md)
+tests a much larger inbox without rendering or network I/O.
