@@ -13,11 +13,12 @@ nix run .#deploy-jsc-probe -- --screenshot build-output/jsc.png
 nix run .#deploy-jsc-probe-nojit -- --screenshot build-output/jsc-nojit.png
 ```
 
-`probe.nix` fetches `bun-webkit-windows-amd64.tar.gz` from oven-sh/WebKit's
+[webkit.nix](webkit.nix) fetches `bun-webkit-windows-amd64.tar.gz` from oven-sh/WebKit's
 `autobuild-a0970ba02af34aa7d1e89ccc7ec1ffa95b700d79` release. That is the
 commit Bun pins in `scripts/build/deps/webkit.ts`, and the sha256 comes from
 Bun's `webkit.sha256`. Only the six static libraries and headers are kept. The
-archive is 398 MB; the linked executable is 55 MB and the MSIX is 27 MB.
+archive is 398 MB; the linked executable is 55 MB and the MSIX is 27 MB. The probe,
+the [library](#embedding-the-library) and `probes/t3-bench` all link this one fetch.
 
 The app writes `jsc.txt` and `compile.txt` below
 `SDL_GetPrefPath("nixbox", "jsc-probe")` in the package's LocalState, and shows
@@ -79,6 +80,65 @@ the PE import audit bans registry imports. The archive's static `/MT` CRT
 matches nixbox's, and its other CRT, STL and Win32 references resolve without
 changes to the shared toolchain. **No source rebuild of WebKit or Bun was
 needed.**
+
+## Embedding the library
+
+[library.nix](library.nix) packages the archive with everything this probe found an embedder
+must supply, for apps that use JavaScriptCore's C API:
+
+```nix
+jsc = import ./probes/jsc/library.nix { xbox = xboxLib; };
+# in the app: buildInputs = [ jsc ];  nativeBuildInputs = [ meson ninja xbox.pkgsXbox.buildPackages.pkg-config ];
+```
+
+```meson
+executable('app', sources, dependencies: dependency('javascriptcore'))
+```
+
+`include/` holds the archive's `JavaScriptCore/`, `wtf/`, `bmalloc/` and `unicode/` headers,
+and `nixbox-jsc.h`. `lib/` holds the six JSC and ICU libraries, linked from the fetch rather than
+copied, and four built here:
+
+| Library | Holds |
+| --- | --- |
+| `nixbox-jsc-shims.lib` | `shims.cpp`, `aot-tables.cpp`, `icu.cpp` and `hooks.cpp` |
+| `nixbox-jsc-zstd.lib` | zstd's decoder, for the ICU hook |
+| `nixbox-jsc-ntdll.lib`, `nixbox-jsc-kernelbase.lib` | import libraries from `probe.def` and `kernelbase.def` |
+
+`lib/pkgconfig/javascriptcore.pc` adds `-DJS_NO_EXPORT=1`, which the static archive needs; without it
+the headers declare the C API as DLL imports. It also gives the link order, so no other link
+settings are needed:
+
+- The shim library is linked with `/WHOLEARCHIVE`. The AOT tables are only `/alternatename`
+  directives, and nothing refers to their object, so a normal archive search never loads them.
+- The ntdll and KERNELBASE import libraries come before `WindowsApp.lib`, which the app compiler
+  appends after everything else.
+- zstd is an ordinary archive, so an app that links its own zstd keeps it.
+
+The app must make two calls, declared in [nixbox-jsc.h](nixbox-jsc.h):
+
+- **`nixbox_jsc_initialize(options)`, once, before any other JSC call.** It selects bmalloc's
+  system-heap mode (`Malloc=1`) and sets JSC options, which JSC reads when it creates its first
+  VM. `options` is NULL or space-separated options without the `JSC_` prefix, such as
+  `"useJIT=false"`. Setting `JSC_*` environment variables later has no effect.
+- **`nixbox_jsc_release_context(ctx)` instead of `JSGlobalContextRelease`.** It releases under
+  a `JSLockHolder`, so destroying the VM does not abort (see the table above).
+
+The package also needs the `codeGeneration` capability for the JIT. Every validated package has
+declared it, including the no-JIT variants, so running without it is untested.
+
+[library-check.nix](library-check.nix) is a Meson app that uses only `dependency('javascriptcore')`
+and `nixbox-jsc.h`. Its `wine` attribute runs it under Wine 11, with the JIT and with
+`useJIT=false`. Both pass every check:
+
+- Intl through the ICU hook;
+- a promise job;
+- 2 million allocations;
+- the T3 workload's checksums;
+- teardown finalizing all 1000 objects under the lock.
+
+JSC's compile reports show Baseline and DFG compiles with the JIT and none without it. Its MSIX
+passes the import audit. **The library has not run on the Xbox yet.**
 
 ## Status
 
